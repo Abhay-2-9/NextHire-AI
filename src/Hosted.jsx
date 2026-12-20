@@ -18,7 +18,7 @@ const loginText = {
   },
 };
 
-function Workspace({ App, preview }) {
+function Workspace({ App }) {
   const clerk = useClerk();
   const { isLoaded, userId } = useAuth();
   const { user, isLoaded: loadedUser } = useUser();
@@ -81,7 +81,6 @@ function Workspace({ App, preview }) {
   return (
     <AccountScope.Provider value={userId}>
       <App
-        preview={preview}
         key={userId || 'guest'}
         clerk={{
           open,
@@ -95,10 +94,10 @@ function Workspace({ App, preview }) {
     </AccountScope.Provider>
   );
 }
-export default function Hosted({ publishableKey, App, preview }) {
+export default function Hosted({ publishableKey, App }) {
   return (
     <ClerkProvider publishableKey={publishableKey} localization={loginText}>
-      <Workspace App={App} preview={preview} />
+      <Workspace App={App} />
     </ClerkProvider>
   );
 }

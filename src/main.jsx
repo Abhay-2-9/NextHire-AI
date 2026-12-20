@@ -237,7 +237,7 @@ const tabs = [
   ['history', 'Practice history', ChartColumnIncreasing],
   ['readiness', 'Career readiness', Target],
 ];
-function App({ clerk, preview }) {
+function App({ clerk }) {
   const [hash, setHash] = useState(location.hash);
   const page = route(hash);
   const [practiceId, resetPractice] = useState(0);
@@ -453,12 +453,6 @@ function App({ clerk, preview }) {
             ))}
           </nav>
         )}
-        {preview && !home && (
-          <div className="notice" role="note">
-            <strong>Test preview</strong> · Use fictional resumes and job details. Leave personal
-            information out of AI requests.
-          </div>
-        )}
         {clerk?.error && !email && (
           <div className="notice" role="alert">
             {clerk.error}
@@ -555,9 +549,7 @@ async function boot() {
     const config = await request('config');
     if (config.mode === 'hosted') {
       const { default: Hosted } = await import('./Hosted');
-      root.render(
-        <Hosted publishableKey={config.publishableKey} App={App} preview={config.preview} />,
-      );
+      root.render(<Hosted publishableKey={config.publishableKey} App={App} />);
     } else if (config.mode === 'local') root.render(<App />);
     else throw Error();
   } catch {

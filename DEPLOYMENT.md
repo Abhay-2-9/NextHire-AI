@@ -30,7 +30,7 @@ Use fictional resumes and sample applications. Keep confidential or personal inf
    Provider account plans and remaining quotas must be checked in the relevant dashboards.
 5. Apply the Blueprint and wait for **Live**. Visit `/healthz` and `/api/config` on the
    assigned URL. Expect `{"ok":true}` and a configuration with `mode` set to `hosted` and
-   `preview` set to `true`. Check the test notice, log in, save a fictional job and reload.
+   `preview` set to `true`. Log in, save a fictional job and reload.
    Test an email and a resume review. Check that logging out returns to the landing page.
 
 [Free services can sleep](https://render.com/docs/free) after inactivity. Quota limits can
