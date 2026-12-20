@@ -453,7 +453,7 @@ function App({ clerk, preview }) {
             ))}
           </nav>
         )}
-        {preview && (
+        {preview && !home && (
           <div className="notice" role="note">
             <strong>Test preview</strong> · Use fictional resumes and job details. Leave personal
             information out of AI requests.
