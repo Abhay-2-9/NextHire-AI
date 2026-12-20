@@ -1,0 +1,249 @@
+.loading {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  color: var(--muted);
+}
+.notice {
+  background: var(--inset);
+  padding: 0.55rem 1rem;
+  font-size: 0.86rem;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.notice button {
+  color: var(--cyan);
+  padding: 0.2rem 0.35rem;
+  text-decoration: underline;
+}
+.demo-notice,
+.notice[role='alert'] {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+.demo-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.45rem var(--gap);
+}
+.demo-notice strong {
+  padding: 0.15em 0.55em;
+  border-radius: 4px;
+  background: var(--yellow);
+  color: var(--bg);
+  font-weight: 900;
+  white-space: nowrap;
+}
+.demo-notice button {
+  margin-left: auto;
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .demo-notice span {
+    order: 1;
+    width: 100%;
+  }
+}
+html:has(.demo-notice, .notice[role='alert']) {
+  scroll-padding-top: 7rem;
+}
+.notice[role='alert'],
+.dialog-body .error,
+.tool .error {
+  color: #ffadb8;
+}
+.password-field {
+  display: grid;
+  gap: 0.28em;
+}
+.password-control {
+  position: relative;
+}
+.password-control input {
+  padding-inline-end: 3rem;
+}
+.password-control input::-ms-reveal {
+  display: none;
+}
+.password-control button {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  min-width: 44px;
+  width: 2.6rem;
+  color: var(--muted);
+  border-radius: 5px;
+}
+.password-control button:hover,
+.password-control button:focus-visible {
+  color: var(--cyan);
+}
+.sync {
+  pointer-events: none;
+  position: fixed;
+  bottom: 1rem;
+  right: 1rem;
+  padding: 0.5rem 1rem;
+  background: #141519;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  z-index: 6;
+}
+.ai-action {
+  display: grid;
+  gap: 0.5rem;
+  align-items: start;
+  justify-items: start;
+}
+.ai-action [role='status'] {
+  color: var(--cyan);
+}
+.ai-button {
+  border: 1px solid #8b79cc;
+  background: #322948;
+  color: #faf8ff;
+  min-height: 44px;
+}
+.ai-button:hover {
+  background: #504071;
+}
+.tool .advice {
+  padding: 1rem;
+  background: #232332;
+  border-left: 3px solid var(--violet);
+  border-radius: 4px;
+}
+.ai-text {
+  color: #e1e3eb;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.ai-text > * {
+  margin: 0.65em 0;
+}
+.ai-text > :first-child {
+  margin-top: 0;
+}
+.ai-text > :last-child {
+  margin-bottom: 0;
+}
+.ai-text p {
+  white-space: pre-line;
+}
+.ai-text strong {
+  font-weight: 900;
+  color: #fff;
+}
+.ai-text code {
+  color: var(--cyan);
+  font-size: 0.91em;
+  background: #101115;
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+}
+.ai-text pre {
+  overflow-x: auto;
+  padding: 0.8em;
+  background: #101115;
+  border-radius: 6px;
+}
+.ai-text :is(ul, ol) {
+  padding-left: 1.55em;
+}
+.ai-text li + li {
+  margin-top: 0.4em;
+}
+.ai-text li::marker {
+  color: var(--cyan);
+  font-weight: 700;
+}
+.ai-text blockquote {
+  margin-inline: 0;
+  border-left: 3px solid var(--violet);
+  padding-left: 1em;
+}
+.mentor-toolbar {
+  justify-content: space-between;
+}
+.mentor-list {
+  display: grid;
+  gap: 0.4rem;
+  max-height: 45vh;
+  overflow-y: auto;
+  padding: 0.4rem;
+  background: var(--bg);
+  border-radius: 8px;
+}
+.mentor-list button {
+  display: grid;
+  justify-content: stretch;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: left;
+  padding: 0.65rem;
+  border-radius: 5px;
+}
+.mentor-list span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mentor-list button:hover,
+.mentor-list button[aria-current] {
+  background: var(--inset);
+  color: var(--cyan);
+}
+.mentor-turns:empty {
+  display: none;
+}
+.mentor-turns article {
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+  scroll-margin-top: 5rem;
+}
+.mentor-turns article + article {
+  margin-top: 1.4rem;
+}
+.mentor-question {
+  padding: 0.85rem 1rem;
+  background: var(--inset);
+  border-radius: 8px;
+}
+.mentor-question p {
+  margin-top: 0.3em;
+  font-weight: 700;
+  white-space: pre-wrap;
+  color: white;
+}
+.mentor-turns h3 {
+  margin: 1rem 0 0.45rem;
+  font-size: 1em;
+  color: #eed5ff;
+}
+.mentor form {
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.mentor .actions small {
+  flex: 1 1 16rem;
+}
+.tool .advice h3 {
+  color: #eed5ff;
+}
+.tool .stack small,
+form small {
+  color: var(--muted);
+}
+.tool .suggestion {
+  margin: 0.65rem 0;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-weight: 400;
+}
+.suggestion input {
+  width: 1.1rem;
+  flex: none;
+}

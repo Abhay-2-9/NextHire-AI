@@ -1,0 +1,34 @@
+# One free Node web service. Render supplies PORT and RENDER_EXTERNAL_URL.
+services:
+  - type: web
+    name: nexthire-ai-preview
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run check:deploy && npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: '24.24.0'
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: '0.0.0.0'
+      - key: NEXTHIRE_MODE
+        value: hosted
+      - key: NEXTHIRE_PREVIEW
+        value: render
+      - key: OPENROUTER_MODEL
+        value: openrouter/free
+      - key: GEMINI_MODEL
+        value: gemini-flash-lite-latest
+      - key: CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

@@ -1,0 +1,516 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { PGlite } from '@electric-sql/pglite';
+import { postgres } from '../api/postgres.js';
+import { createApi } from '../api/app.js';
+import { generate, parseReply } from '../api/ai.js';
+import { hostedText } from '../api/providers.js';
+import { settings } from '../api/settings.js';
+import {
+  checkResume,
+  compareSkills,
+  emptyJob,
+  matchesSkillInputs,
+  questionsFor,
+  stats,
+} from '../src/model.js';
+
+test('incomplete hosted configuration cannot silently switch to local authentication', () => {
+  for (const input of [
+    { NODE_ENV: 'production' },
+    { NEXTHIRE_MODE: 'hosted' },
+    { CLERK_PUBLISHABLE_KEY: 'example' },
+  ]) {
+    assert.throws(() => settings(input), /CLERK_SECRET_KEY/);
+  }
+});
+test('provider adapters use the correct key and decode structured replies', async () => {
+  const config = {
+    geminiKey: 'g-test',
+    openRouterKey: 'o-test',
+    openRouterModel: 'example',
+    geminiModel: 'example',
+  };
+  const messages = [
+    { role: 'system', content: 'Help' },
+    { role: 'user', content: 'Question' },
+  ];
+  const draft = { subject: 'Interview follow-up', body: 'Hello, thank you for meeting with me.' };
+  const json = await hostedText(config, 'email', messages, undefined, async (url, { headers }) => {
+    assert.equal(headers.Authorization, 'Bearer o-test');
+    assert.match(url, /openrouter.ai/);
+    assert.ok(!headers['x-goog-api-key']);
+    return Response.json({ choices: [{ message: { content: JSON.stringify(draft) } }] });
+  });
+  assert.deepEqual(parseReply('email', json), draft);
+  assert.throws(() => parseReply('email', '{"subject":"Missing message"}'));
+  const content = await hostedText(
+    config,
+    'resume',
+    messages,
+    undefined,
+    async (url, { headers }) => {
+      assert.equal(headers['x-goog-api-key'], 'g-test');
+      assert.ok(!headers.Authorization);
+      assert.match(url, /generativelanguage.googleapis.com/);
+      return Response.json({ candidates: [{ content: { parts: [{ text: 'Sample feedback' }] } }] });
+    },
+  );
+  assert.deepEqual(parseReply('resume', content), { text: 'Sample feedback' });
+});
+
+test('mentor passes prior turns in order without sharing database identifiers', async () => {
+  const profile = {
+    tasks: [],
+    history: [],
+    mentorTurns: [{ prompt: 'First', text: '**Advice**' }],
+  };
+  const input = { task: 'mentor', threadId: 'private-id', question: 'What next?' };
+  await generate(input, profile, undefined, { mode: 'hosted' }, async (_, opts) => {
+    const { messages } = JSON.parse(opts.body);
+    assert.deepEqual(messages.slice(1, -1), [
+      { role: 'user', content: 'First' },
+      { role: 'assistant', content: '**Advice**' },
+    ]);
+    assert.equal(JSON.parse(messages.at(-1).content).question, input.question);
+    assert.doesNotMatch(opts.body, /private-id/);
+    return Response.json({ choices: [{ message: { content: 'Next step' } }] });
+  });
+});
+
+test('free email retries a malformed response once, then validates the draft', async () => {
+  const config = { mode: 'hosted', openRouterModel: 'openrouter/free' };
+  const input = { task: 'email', prompt: 'Internship request', tone: 'Professional' };
+  const draft = { subject: 'Internship', body: 'Hello' };
+  let attempts = 0;
+  const result = await generate(input, {}, undefined, config, async () => {
+    const content = ++attempts === 1 ? 'Incomplete' : JSON.stringify(draft);
+    return Response.json({ choices: [{ message: { content } }] });
+  });
+  assert.deepEqual(result, draft);
+  assert.equal(attempts, 2);
+});
+
+test('free email retries are bounded and skip access errors, quota limits, paid models and cancellation', async () => {
+  for (const [status, model, expected] of [
+    [503, 'openrouter/free', 2],
+    [429, 'openrouter/free', 1],
+    [401, 'openrouter/free', 1],
+    [503, 'another-model', 1],
+  ]) {
+    let attempts = 0;
+    const config = { mode: 'hosted', openRouterModel: model };
+    const fetcher = async () => {
+      attempts++;
+      return new Response(null, { status });
+    };
+    await assert.rejects(generate({ task: 'email' }, {}, undefined, config, fetcher), { status });
+    await assert.rejects(generate({ task: 'email' }, {}, AbortSignal.abort(), config, fetcher), {
+      name: 'AbortError',
+    });
+    assert.equal(attempts, expected);
+  }
+});
+
+test('AI interview rejects duplicate questions and retries with structured output', async () => {
+  const questions = questionsFor('Web developer');
+  let attempts = 0;
+  const result = await generate(
+    { task: 'questions', role: 'Web developer', topic: '' },
+    {},
+    undefined,
+    { mode: 'hosted', openRouterModel: 'openrouter/free' },
+    async (_, opts) => {
+      const { response_format } = JSON.parse(opts.body);
+      assert.equal(response_format.json_schema.name, 'interview_questions');
+      const items =
+        ++attempts === 1 ? ['What changed?', 'WHAT   changed?', 'What else?'] : questions;
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ items }) } }] });
+    },
+  );
+  assert.deepEqual(result.items, questions);
+  assert.equal(attempts, 2);
+});
+
+test('free Mentor and skills requests recover once from incomplete replies and respect quota limits', async () => {
+  for (const task of ['mentor', 'skills']) {
+    const config = { mode: 'hosted', openRouterModel: 'openrouter/free' };
+    const profile = { tasks: [], history: [] };
+    let attempts = 0;
+    const result = await generate({ task }, profile, undefined, config, async () =>
+      Response.json({
+        choices: [
+          {
+            message: { content: 'Practice an API call.' },
+            finish_reason: ++attempts === 1 ? 'length' : 'stop',
+          },
+        ],
+      }),
+    );
+    assert.equal(result.text, 'Practice an API call.');
+    assert.equal(attempts, 2);
+    await assert.rejects(
+      generate({ task }, profile, undefined, config, async () => {
+        attempts++;
+        return new Response(null, { status: 429 });
+      }),
+      { status: 429 },
+    );
+    assert.equal(attempts, 3);
+  }
+});
+
+test('free roadmap requests three structured strings and retries invalid or truncated output only once', async () => {
+  const config = { mode: 'hosted', openRouterModel: 'openrouter/free' };
+  const input = { task: 'roadmap', gaps: ['typescript', 'rest apis', 'jest'] };
+  const plan = { items: ['Define a type', 'Build a route', 'Test the route'] };
+  const respond = (value, finish_reason = 'stop') =>
+    Response.json({ choices: [{ finish_reason, message: { content: JSON.stringify(value) } }] });
+  for (const bad of [
+    respond({ items: ['One', 'Two'] }),
+    respond(plan, 'length'),
+    respond({ items: ['One', ' one ', 'Two'] }),
+  ]) {
+    let attempts = 0;
+    const result = await generate(input, {}, undefined, config, async (_, opts) => {
+      const { response_format } = JSON.parse(opts.body);
+      assert.equal(response_format.type, 'json_schema');
+      assert.equal(response_format.json_schema.strict, true);
+      assert.equal(response_format.json_schema.schema.properties.items.minItems, 3);
+      return ++attempts === 1 ? bad : respond(plan);
+    });
+    assert.deepEqual(result, plan);
+    assert.equal(attempts, 2);
+  }
+});
+
+test('roadmap fallback remains validated and never retries quota, credentials or paid requests', async () => {
+  const input = { task: 'roadmap', gaps: ['testing'] };
+  for (const [status, model, expected] of [
+    [404, 'openrouter/free', 2],
+    [503, 'openrouter/free', 2],
+    [429, 'openrouter/free', 1],
+    [401, 'openrouter/free', 1],
+    [503, 'custom', 1],
+  ]) {
+    let attempts = 0;
+    const config = { mode: 'hosted', openRouterModel: model };
+    const fetcher = async (_, opts) => {
+      const body = JSON.parse(opts.body);
+      assert.equal(!!body.response_format, model === 'openrouter/free' && !attempts);
+      if (++attempts === 1) return new Response(null, { status });
+      return Response.json({ choices: [{ message: { content: '{"items":["only one"]}' } }] });
+    };
+    await assert.rejects(
+      generate(input, {}, undefined, config, fetcher),
+      expected === 2 ? { name: 'ZodError' } : { status },
+    );
+    assert.equal(attempts, expected);
+  }
+});
+
+async function hostedFixture(t) {
+  const db = new PGlite();
+  const store = postgres(null, {
+    query: async (text, params) => (await db.query(text, params)).rows,
+  });
+  const config = { mode: 'hosted', secretKey: 'test_secret', publishableKey: 'test_public' };
+  // This boundary exists only inside this fixture. Live requests use Clerk middleware.
+  let user = 'first';
+  const auth = {
+    middleware: (req, res, next) => next(),
+    userId: () => user,
+    name: async (id) => id,
+  };
+  const api = createApi({
+    config,
+    store,
+    auth,
+    ai: async ({ prompt, task }, profile) =>
+      task === 'mentor'
+        ? { text: profile.mentorTurns?.at(-1).prompt ?? '**First reply**' }
+        : { subject: prompt, body: 'Test response' },
+  });
+  const server = api.listen(0, '127.0.0.1');
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    await db.close();
+  });
+  await once(server, 'listening');
+  config.origin = 'http://127.0.0.1:' + server.address().port;
+  async function call(path, data, status = 200, expectedUser = user) {
+    const result = await fetch(config.origin + '/' + path, {
+      method: !data ? 'GET' : path === 'workspace' ? 'PATCH' : 'POST',
+      headers: {
+        origin: config.origin,
+        'content-type': 'application/json',
+        'x-nexthire': '1',
+        ...(expectedUser && { 'x-nexthire-account': expectedUser }),
+      },
+      body: JSON.stringify(data),
+    });
+    const value = await result.json();
+    assert.equal(result.status, status, JSON.stringify(value));
+    return value;
+  }
+  return {
+    call,
+    store,
+    switchUser: (id) => {
+      user = id;
+    },
+  };
+}
+
+test('hosted workspaces, emails and chats stay separate in both directions after account changes', async (t) => {
+  const { call, switchUser } = await hostedFixture(t);
+  const results = [];
+  for (const account of ['first', 'second']) {
+    switchUser(account);
+    const { session } = await call('session');
+    assert.equal(session.accountId, account);
+    assert.equal(stats(session.data).readiness, null);
+    assert.deepEqual(session.data.jobs, []);
+    assert.deepEqual(session.data.tasks, []);
+    assert.deepEqual(session.data.history, []);
+    assert.equal((await call('user/history')).total, 0);
+    assert.deepEqual((await call('mentor/history')).items, []);
+    if (results.length)
+      await call(
+        'workspace',
+        { revision: results[0].revision, patch: { role: 'Wrong owner' } },
+        409,
+      );
+    const patch = {
+      jobs: [
+        {
+          ...emptyJob(),
+          id: crypto.randomUUID(),
+          company: account,
+          role: 'Intern',
+          notes: account + ' notes',
+        },
+      ],
+      tasks: [{ title: account + ' task', done: account === 'first' }],
+      resume: { ...checkResume('Projects'), advice: account + ' feedback' },
+      skills: compareSkills(account, account + ', SQL'),
+      history: [
+        {
+          role: account,
+          date: 'Today',
+          questions: questionsFor(account),
+          answers: [account, '', ''],
+        },
+      ],
+    };
+    const { revision } = await call('workspace', { revision: session.revision, patch });
+    const chat = await call('ai', { task: 'mentor', question: account + ' plan' });
+    await call('ai/generate-email', { tone: 'Friendly', prompt: account + ' letter' });
+    results.push({ account, revision, patch, chat });
+  }
+  for (const { account, patch, chat, revision } of results) {
+    switchUser(account);
+    const other = results.find((r) => r.account !== account);
+    for (const path of ['session', 'mentor/history', 'user/history']) {
+      const error = await call(path, undefined, 401, other.account);
+      assert.match(error.error, /account changed/);
+    }
+    await call('ai', { task: 'mentor', question: 'Stale tab' }, 401, other.account);
+    await call(
+      'ai/generate-email',
+      { tone: 'Friendly', prompt: 'Stale draft' },
+      401,
+      other.account,
+    );
+    await call('workspace', { revision, patch: { role: 'Stale edit' } }, 401, other.account);
+    const { session } = await call('session');
+    assert.equal(session.revision, revision);
+    for (const key of Object.keys(patch)) assert.deepEqual(session.data[key], patch[key]);
+    assert.deepEqual(
+      (await call('user/history')).items.map((t) => t.prompt),
+      [account + ' letter'],
+    );
+    assert.deepEqual(
+      (await call('mentor/history')).items.map((t) => t.threadId),
+      [chat.threadId],
+    );
+    await call('mentor/history?threadId=' + other.chat.threadId, undefined, 404);
+    await call(
+      'ai',
+      { task: 'mentor', threadId: other.chat.threadId, question: 'Wrong chat' },
+      404,
+    );
+  }
+  switchUser(null);
+  await call('session', undefined, 401, 'first');
+  await call('workspace', { revision: results[0].revision, patch: { role: 'Signed out' } }, 401);
+  assert.equal((await call('session')).session, null);
+});
+
+test('hosted AI limits follow the authenticated account on a shared connection', async (t) => {
+  const { call, switchUser } = await hostedFixture(t);
+  const draft = { tone: 'Friendly', prompt: 'Practice' };
+  for (let i = 0; i < 20; i++) await call('ai/generate-email', draft);
+  await call('ai', { task: 'mentor', question: 'Next?' }, 429);
+  switchUser('second');
+  await call('ai/generate-email', draft);
+  assert.equal((await call('user/history')).total, 1);
+});
+
+test('partial saves preserve other fields and history reads skip the workspace payload', async (t) => {
+  const { call, store } = await hostedFixture(t);
+  const { session } = await call('session');
+  const changed = await call('workspace', {
+    revision: session.revision,
+    patch: { role: 'Engineer', resume: checkResume('Skills') },
+  });
+  await call('workspace', { revision: changed.revision, patch: { resume: null } });
+  const restored = (await call('session')).session;
+  assert.deepEqual(restored.data, { ...session.data, role: 'Engineer' });
+  assert.deepEqual(await store.current(session.accountId, false), { revision: restored.revision });
+  store.record = async () => undefined;
+  await call('ai/generate-email', { tone: 'Professional', prompt: 'Thanks' }, 401);
+});
+
+test('email history stays newest first across pages when IDs reach two digits', async (t) => {
+  const { call, store } = await hostedFixture(t);
+  const { session } = await call('session');
+  for (let i = 1; i <= 12; i++) {
+    await store.record(session.accountId, 'email', 'Draft ' + i, {
+      subject: 'Draft ' + i,
+      body: 'Example',
+      tone: 'Professional',
+    });
+  }
+  const first = await call('user/history?type=email&page=1&limit=3');
+  const second = await call('user/history?type=email&page=2&limit=3');
+  assert.deepEqual(
+    first.items.map((item) => item.id),
+    ['12', '11', '10'],
+  );
+  assert.deepEqual(
+    second.items.map((item) => item.id),
+    ['9', '8', '7'],
+  );
+});
+
+test('hosted API uses PostgreSQL and isolates email history, with simulated identity and AI', async (t) => {
+  const { call, store, switchUser } = await hostedFixture(t);
+  assert.deepEqual(await call('config'), { mode: 'hosted', publishableKey: 'test_public' });
+  const { session } = await call('session');
+  await call('workspace', { revision: session.revision, patch: { role: 'Developer' } });
+  await call('workspace', { revision: session.revision, patch: { role: 'Stale' } }, 409);
+  assert.equal((await call('session')).session.data.role, 'Developer');
+  const comparison = compareSkills(
+    'HTML, CSS, JavaScript, React, Git',
+    'HTML, CSS, JavaScript, React, Git, TypeScript, REST APIs, Jest',
+  );
+  const tasks = comparison.gaps.map((skill) => ({ title: 'Practice ' + skill, done: false }));
+  const saved = await call('workspace', {
+    revision: (await call('session')).session.revision,
+    patch: { skills: comparison, tasks },
+  });
+  assert.equal(matchesSkillInputs((await call('session')).session.data.skills, comparison), true);
+  const skills = { ...comparison, advice: 'Build a typed API client.' };
+  await call('workspace', { revision: saved.revision, patch: { skills } });
+  const restored = (await call('session')).session.data;
+  assert.deepEqual(restored.skills, skills);
+  assert.equal(restored.skills.score, 63);
+  assert.equal(matchesSkillInputs(restored.skills, comparison), true);
+  assert.deepEqual(restored.tasks, tasks);
+  const completed = tasks.map((task, i) => ({ ...task, done: i === 0 }));
+  const history = [
+    {
+      role: 'Developer',
+      date: 'Today',
+      questions: questionsFor('Developer'),
+      answers: ['First', 'Second', 'Third'],
+      review: 'Practice explaining your decisions.',
+    },
+  ];
+  const resume = {
+    ...checkResume('example@example.com Projects Skills Education'),
+    advice: 'Show your results.',
+  };
+  const updated = await call('workspace', {
+    revision: (await call('session')).session.revision,
+    patch: { tasks: completed, history, resume },
+  });
+  const reloaded = (await call('session')).session.data;
+  assert.deepEqual(reloaded.tasks, completed);
+  assert.deepEqual(reloaded.history, history);
+  assert.deepEqual(reloaded.resume, resume);
+  assert.equal(stats(reloaded).readiness, 81);
+  await call('workspace', {
+    revision: updated.revision,
+    patch: { skills: compareSkills(skills.have + ', Jest', skills.need) },
+  });
+  const changed = (await call('session')).session.data;
+  assert.equal(stats(changed).readiness, 85);
+  assert.deepEqual(changed.tasks, completed);
+  assert.deepEqual(changed.history, history);
+  await call('register', {}, 404);
+  await call('ai/generate-email', { tone: 'Invalid', prompt: '123' }, 400);
+  const tones = ['Friendly', 'Professional', 'Urgent', 'Persuasive'];
+  for (const tone of tones) await call('ai/generate-email', { tone, prompt: tone + ' draft' });
+  const page = await call('user/history?type=email&page=1&limit=3');
+  assert.equal(page.totalPages, 2);
+  assert.deepEqual(
+    page.items.map((item) => item.content.tone),
+    tones.slice(1).reverse(),
+  );
+  assert.equal(
+    (await call('ai/generate-email/history?page=2')).items[0].content.subject,
+    'Friendly draft',
+  );
+  const first = await call('ai', { task: 'mentor', question: 'Plan for Jest' });
+  const beforeFollowUp = await call('mentor/history');
+  assert.equal(beforeFollowUp.items[0].turns, 1);
+  assert.equal(beforeFollowUp.items[0].id, first.id);
+  const followUp = { task: 'mentor', threadId: first.threadId, question: 'What about day two?' };
+  const second = await call('ai', followUp);
+  assert.equal(second.text, first.prompt);
+  const chatPath = 'mentor/history?threadId=' + first.threadId;
+  const threads = await call('mentor/history');
+  assert.equal(threads.items.length, 1);
+  assert.equal(threads.items[0].turns, 2);
+  assert.equal(threads.items[0].id, second.id);
+  assert.equal(threads.items[0].prompt, first.prompt);
+  assert.equal(threads.items[0].threadId, first.threadId);
+  assert.deepEqual(
+    (await call(chatPath)).items.map((t) => t.text),
+    [second.text, first.text],
+  );
+  assert.equal((await call(chatPath + '&before=' + second.id)).items.length, 1);
+  switchUser('second');
+  assert.deepEqual((await call('mentor/history')).items, []);
+  await call(chatPath, undefined, 404);
+  await call('ai', followUp, 404);
+  assert.equal((await call('session')).session.data.skills, null);
+  assert.equal((await call('user/history?type=email')).total, 0);
+  assert.equal((await call('session')).session.data.role, '');
+  const record = store.record;
+  let writes = 0;
+  store.record = async () => {
+    writes++;
+    throw Error('private DB error');
+  };
+  const failed = await call('ai/generate-email', { tone: 'Friendly', prompt: 'Save test' }, 503);
+  assert.match(failed.error, /Email history/);
+  assert.doesNotMatch(failed.error, /private DB error/);
+  assert.equal(writes, 1);
+  const unsaved = await call('ai', { task: 'mentor', question: 'Save test' }, 503);
+  assert.match(unsaved.error, /conversation history/);
+  assert.doesNotMatch(unsaved.error, /private DB error/);
+  assert.deepEqual((await call('mentor/history')).items, []);
+  store.record = record;
+  await call('ai/generate-image', {}, 404);
+  await call('ai/remove-image-background', {}, 404);
+  await call('ai/remove-image-object', {}, 404);
+  await call('user/get-published-creations', undefined, 404);
+  switchUser(null);
+  await call('mentor/history', undefined, 401);
+  await call('user/history', undefined, 401);
+  await call('ai/generate-email', { tone: 'Friendly', prompt: 'Test' }, 401);
+});
