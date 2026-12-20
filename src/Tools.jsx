@@ -7,6 +7,7 @@ import {
   stats,
   checkResume,
   compareSkills,
+  skillAdvice,
   matchesSkillInputs,
   newRoadmapTasks,
   percent,
@@ -330,10 +331,10 @@ function Gaps({ data, update, visit }) {
           <h2>Coverage · {percent(result.score)}</h2>
           <p>
             {result.gaps.length
-              ? 'Not listed yet: ' + result.gaps.join(', ')
+              ? 'Not listed yet (' + result.gaps.length + '): ' + result.gaps.join(', ')
               : 'All required skills are listed.'}
           </p>
-          <Advice>{data.skills.advice}</Advice>
+          <Advice>{skillAdvice(data.skills.advice)}</Advice>
           {!!result.gaps.length && (
             <button
               type="button"

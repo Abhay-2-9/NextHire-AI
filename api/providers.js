@@ -41,7 +41,11 @@ export async function hostedText(
             response_format: {
               type: 'json_schema',
               json_schema: {
-                name: task === 'questions' ? 'interview_questions' : 'practice_plan',
+                name: {
+                  questions: 'interview_questions',
+                  roadmap: 'practice_plan',
+                  email: 'email_draft',
+                }[task],
                 strict: true,
                 schema: responseJsonSchema,
               },

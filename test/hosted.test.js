@@ -79,6 +79,47 @@ test('mentor passes prior turns in order without sharing database identifiers', 
   });
 });
 
+test('skill coaching uses the exact gaps and avoids contradictory totals', async () => {
+  const input = {
+    task: 'skills',
+    have: 'JavaScript, Node.js, Jest',
+    need: 'Node.js, TypeScript, SQL, REST APIs, Jest, sql',
+  };
+  const content = 'Practice all four unconfirmed areas in one project. Write four tests.';
+  const result = await generate(input, {}, undefined, { mode: 'hosted' }, async (_, opts) => {
+    const { messages } = JSON.parse(opts.body);
+    assert.deepEqual(JSON.parse(messages.at(-1).content).context.unlistedSkills, [
+      'typescript',
+      'sql',
+      'rest apis',
+    ]);
+    return Response.json({ choices: [{ message: { content } }] });
+  });
+  assert.equal(result.text, 'Practice these unconfirmed areas in one project. Write four tests.');
+});
+
+test('free email requests a strict draft schema and falls back when unsupported', async () => {
+  const input = { task: 'email', prompt: 'Follow up', tone: 'Professional' };
+  const draft = { subject: 'Next steps', body: 'Thanks for meeting with me.' };
+  const config = { mode: 'hosted', openRouterModel: 'openrouter/free' };
+  let attempts = 0;
+  const result = await generate(input, {}, undefined, config, async (_, opts) => {
+    const { response_format } = JSON.parse(opts.body);
+    if (++attempts === 1) {
+      const spec = response_format.json_schema;
+      assert.equal(spec.name, 'email_draft');
+      assert.equal(spec.strict, true);
+      assert.equal(spec.schema.additionalProperties, false);
+      assert.deepEqual(spec.schema.required, ['subject', 'body']);
+      return new Response(null, { status: 404 });
+    }
+    assert.equal(response_format, undefined);
+    return Response.json({ choices: [{ message: { content: JSON.stringify(draft) } }] });
+  });
+  assert.deepEqual(result, draft);
+  assert.equal(attempts, 2);
+});
+
 test('free email retries a malformed response once, then validates the draft', async () => {
   const config = { mode: 'hosted', openRouterModel: 'openrouter/free' };
   const input = { task: 'email', prompt: 'Internship request', tone: 'Professional' };
@@ -138,7 +179,8 @@ test('free Mentor and skills requests recover once from incomplete replies and r
     const config = { mode: 'hosted', openRouterModel: 'openrouter/free' };
     const profile = { tasks: [], history: [] };
     let attempts = 0;
-    const result = await generate({ task }, profile, undefined, config, async () =>
+    const input = task === 'skills' ? { task, have: 'JS', need: 'JS, SQL' } : { task };
+    const result = await generate(input, profile, undefined, config, async () =>
       Response.json({
         choices: [
           {
@@ -151,7 +193,7 @@ test('free Mentor and skills requests recover once from incomplete replies and r
     assert.equal(result.text, 'Practice an API call.');
     assert.equal(attempts, 2);
     await assert.rejects(
-      generate({ task }, profile, undefined, config, async () => {
+      generate(input, profile, undefined, config, async () => {
         attempts++;
         return new Response(null, { status: 429 });
       }),

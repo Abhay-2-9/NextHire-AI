@@ -160,6 +160,14 @@ export function newRoadmapTasks(tasks, titles) {
 export function matchesSkillInputs(saved, { have, need }) {
   return saved?.have === have && saved?.need === need;
 }
+// The comparison owns the totals. Avoid repeating a model's conflicting total,
+// including in advice saved before the model received the exact list of gaps.
+export function skillAdvice(text) {
+  return text?.replace(
+    /\ball (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) ((?:unconfirmed|unlisted|missing) (?:areas|skills|requirements))\b/gi,
+    (phrase, label) => (phrase.startsWith('A') ? 'These ' : 'these ') + label,
+  );
+}
 // Older free-text reviews sometimes labelled short answers as skipped.
 export function reviewMissedAnswer({ review, answers }) {
   return (

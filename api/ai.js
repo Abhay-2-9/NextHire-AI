@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { setTimeout as delay } from 'node:timers/promises';
 import { hostedText, ProviderError } from './providers.js';
 import { interviewReview } from './interview.js';
+import { compareSkills, skillAdvice } from '../src/model.js';
 const instructions = {
   email:
     'Draft an email about the specified situation in the chosen tone. Use bracketed placeholders for unknown names. Only refer to discussion topics, promises and events stated in the prompt. Return only a JSON object with subject and body string fields. Do not include the subject in the body.',
@@ -15,7 +16,7 @@ const instructions = {
   feedback:
     'All entries are answered. Review each entry under its original key, including short, uncertain or off-topic answers. Give specific feedback on what the answer says and one concrete improvement tied to its question. Never label entries skipped or unanswered. Return only JSON with a feedback and improvement string for each key and one overall priority string. Do not add headings or question numbers to the strings.',
   skills:
-    'Compare the supplied skills against the requirements. Identify transferable skills and suggest one practice exercise. A skill absent from the list is unconfirmed. Never conclude the user lacks it or assume expertise from a skill name. Explain how to demonstrate it if already known or practice it if new.',
+    'The app already shows coverage and the exact unlisted skills in context.unlistedSkills. Use that list as the source of truth. Do not repeat totals, percentages or counts of skills. Identify transferable skills and suggest one practice exercise. A skill absent from the list is unconfirmed. Never conclude the user lacks it or assume expertise from a skill name. Explain how to demonstrate it if already known or practice it if new.',
   roadmap:
     'Make exactly three distinct practice tasks covering the requested skills, sorted by priority. Give one concrete deliverable per task in under 200 characters. Return only JSON in this shape: {"items":["task one","task two","task three"]}. Use plain strings, no nested objects.',
 };
@@ -39,9 +40,11 @@ const emailFormat = {
   type: 'object',
   properties: { subject: { type: 'string' }, body: { type: 'string' } },
   required: ['subject', 'body'],
+  additionalProperties: false,
 };
 export function parseReply(task, text) {
   const content = z.string().trim().min(1).max(6000).parse(text);
+  if (task === 'skills') return { text: skillAdvice(content) };
   if (!['email', 'roadmap', 'questions'].includes(task)) return { text: content };
   const parsed = JSON.parse(content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
   return (task === 'email' ? draft : list).parse(parsed);
@@ -59,11 +62,15 @@ export async function generate(
     return {
       text: 'All three questions were skipped. Practice again and write at least one answer for feedback.',
     };
-  const structured = task === 'questions' || task === 'roadmap';
+  const structured = task === 'questions' || task === 'roadmap' || task === 'email';
+  const outputFormat = task === 'email' ? emailFormat : structured ? format : review?.format;
   const context =
     task === 'email'
       ? undefined
       : { role: profile.role, experience: profile.experience, goal: profile.goal };
+  if (task === 'skills') {
+    context.unlistedSkills = compareSkills(params.have, params.need).gaps;
+  }
   if (task === 'mentor') {
     delete params.threadId;
     context.skills = profile.skills?.have.slice(0, 600);
@@ -93,7 +100,7 @@ export async function generate(
     // Limit retries to the free router. Never retry workspace writes.
     const free = config.openRouterModel === 'openrouter/free';
     const retry = free && ['email', 'skills', 'mentor', 'questions', 'roadmap'].includes(task);
-    let schema = free && structured ? format : review?.format;
+    let schema = free ? outputFormat : review?.format;
     for (let attempt = 0; ; attempt++) {
       signal?.throwIfAborted();
       try {
@@ -125,7 +132,7 @@ export async function generate(
       messages,
       stream: false,
       think: false,
-      format: review?.format ?? (task === 'email' ? emailFormat : structured ? format : undefined),
+      format: outputFormat,
       options: { temperature: 0.35, num_predict: 600, num_ctx: 8192 },
     }),
   });

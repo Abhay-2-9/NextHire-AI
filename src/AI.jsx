@@ -65,7 +65,7 @@ export function AIAction({ payload, label, onResult, disabled = false, endpoint 
     <div className="ai-action">
       {busy ? (
         <>
-          <span role="status">Working with AI… The first response can take a minute.</span>
+          <span role="status">Working with AI… Some replies take over a minute.</span>
           <button className="link" type="button" onClick={() => controller.current?.abort()}>
             Cancel
           </button>
