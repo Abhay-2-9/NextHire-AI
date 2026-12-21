@@ -1,10 +1,10 @@
 # NextHire AI
 
-[**Open NextHire AI ↗**](https://nexthire-ai-preview.onrender.com/)
+[**Open NextHire AI ↗**](https://nexthire-ai-cyes.onrender.com/)
 
 Track applications and prepare for interviews in one place. See which skills a role requires, practice answering questions, and turn gaps in your experience into a learning plan.
 
-[![NextHire AI homepage with links to Job Tracker, Resume Lab, Mock Interview, Learning Roadmap, and AI Mentor](docs/images/nexthire-home.png)](https://nexthire-ai-preview.onrender.com/)
+[![NextHire AI homepage with links to Job Tracker, Resume Lab, Mock Interview, Learning Roadmap, and AI Mentor](docs/images/nexthire-home.png)](https://nexthire-ai-cyes.onrender.com/)
 
 ## What you can do
 
