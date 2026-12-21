@@ -51,7 +51,8 @@ These requests use provider quota. Use fictional inputs and leave out personal c
 
 - [ ] In **Smart Email Writer**, request a professional thank-you email after a web developer interview. Check subject, message and copy controls. Refresh and find the original draft in **Email history**. NextHire does not send it.
 - [ ] Request AI review of the sample resume. Request interview feedback from **Practice history**. Reopen both tools and check the saved feedback. All three answered questions should have suggestions.
-- [ ] In **Skill Gaps**, ask about transferable skills after comparing. In **Learning Roadmap**, request a practice plan. Choose one new suggestion and check that only that task is added.
+- [ ] In **Skill Gaps**, compare skills and select **Ask AI about transferable skills**. Check that each row pairs an existing skill with its use on the job. Reload and confirm the two-column table, **Try this** exercise and original coverage score are still there.
+- [ ] In **Learning Roadmap**, request a practice plan. Choose one new suggestion and check that only that task is added.
 - [ ] In **AI Mentor**, ask for a seven-day practice plan, then ask “What should I do on Day 1?” Check for two replies together. Start **New chat**, ask a different question and reopen the first conversation from history.
 
 ## 5. Usability and recovery

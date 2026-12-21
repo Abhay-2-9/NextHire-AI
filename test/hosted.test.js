@@ -120,7 +120,14 @@ test('skill coaching follows saved AI gaps and avoids contradictory totals', asy
     have: 'JavaScript, Node.js, Jest',
     need: 'Node.js, TypeScript, SQL, REST APIs, Jest, sql',
   };
-  const content = 'Practice all four unconfirmed areas in one project. Write four tests.';
+  const rows = [
+    { skill: 'JavaScript', application: 'Use familiar syntax when adding types in TypeScript.' },
+    { skill: 'Jest', application: 'Test how a REST endpoint responds to bad input.' },
+  ];
+  const content = JSON.stringify({
+    rows,
+    text: 'Practice all four unconfirmed areas in one project. Write four tests.',
+  });
   const skills = {
     have: input.have,
     need: input.need,
@@ -133,12 +140,55 @@ test('skill coaching follows saved AI gaps and avoids contradictory totals', asy
     undefined,
     { mode: 'hosted' },
     async (_, opts) => {
-      const { messages } = JSON.parse(opts.body);
+      const { messages, response_format } = JSON.parse(opts.body);
+      assert.equal(response_format.json_schema.name, 'transferable_skills');
+      assert.deepEqual(response_format.json_schema.schema.required, ['rows', 'text']);
       assert.deepEqual(JSON.parse(messages.at(-1).content).context.gaps, skills.gaps);
       return Response.json({ choices: [{ message: { content } }] });
     },
   );
   assert.equal(result.text, 'Practice these unconfirmed areas in one project. Write four tests.');
+  assert.deepEqual(result.rows, rows);
+});
+
+test('transferable skills rejects incomplete rows and first-person claims', () => {
+  const parse = (rows) =>
+    parseReply('skills', JSON.stringify({ rows, text: 'Try a small project.' }));
+  for (const rows of [
+    [],
+    [{ skill: 'Git' }],
+    [{ skill: 'Git', application: ' ' }],
+    [{ skill: 'Git', application: 'I built the pipeline.' }],
+  ]) {
+    assert.throws(() => parse(rows));
+  }
+});
+
+test('free skill coaching can recover from a stalled model within the request deadline', async (t) => {
+  const deadline = new AbortController().signal;
+  const result = {
+    rows: [{ skill: 'Git', application: 'Review server code changes.' }],
+    text: 'Review a diff.',
+  };
+  let attempts = 0;
+  t.mock.method(AbortSignal, 'timeout', () =>
+    AbortSignal.abort(new DOMException('Timed out', 'TimeoutError')),
+  );
+  const reply = await generate(
+    { task: 'skills', have: 'Git', need: 'Backend' },
+    {},
+    deadline,
+    { mode: 'hosted', openRouterModel: 'openrouter/free' },
+    async (_, opts) => {
+      attempts++;
+      opts.signal.throwIfAborted();
+      assert.equal(opts.signal, deadline);
+      assert.equal(JSON.parse(opts.body).response_format, undefined);
+      return Response.json({ choices: [{ message: { content: JSON.stringify(result) } }] });
+    },
+  );
+  assert.equal(attempts, 2);
+  assert.deepEqual(reply, result);
 });
 
 test('free email requests a strict draft schema and falls back when unsupported', async () => {
@@ -227,7 +277,15 @@ test('free Mentor and skills requests recover once from incomplete replies and r
       Response.json({
         choices: [
           {
-            message: { content: 'Practice an API call.' },
+            message: {
+              content:
+                task === 'skills'
+                  ? JSON.stringify({
+                      rows: [{ skill: 'JS', application: 'Use JavaScript to query a database.' }],
+                      text: 'Practice an API call.',
+                    })
+                  : 'Practice an API call.',
+            },
             finish_reason: ++attempts === 1 ? 'length' : 'stop',
           },
         ],
@@ -504,7 +562,11 @@ test('hosted API uses PostgreSQL and isolates email history, with simulated iden
     patch: { skills: comparison, tasks },
   });
   assert.equal(matchesSkillInputs((await call('session')).session.data.skills, comparison), true);
-  const skills = { ...comparison, advice: 'Build a typed API client.' };
+  const skills = {
+    ...comparison,
+    transfers: [{ skill: 'JS', application: 'JavaScript functions can be typed incrementally.' }],
+    advice: 'Build a typed API client.',
+  };
   await call('workspace', { revision: saved.revision, patch: { skills } });
   const restored = (await call('session')).session.data;
   assert.deepEqual(restored.skills, skills);

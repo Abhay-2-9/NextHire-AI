@@ -6,6 +6,25 @@ const rating = z.strictObject({
   reason: z.string().trim().min(1).max(350),
 });
 export const assessment = z.array(rating).min(1).max(maxRequirements);
+export const transferRows = z
+  .array(
+    z.strictObject({
+      skill: z.string().trim().min(1).max(100),
+      application: z.string().trim().min(1).max(360),
+    }),
+  )
+  .min(1)
+  .max(6);
+
+// Avoid first-person claims that could pass off a suggestion as the applicant's experience.
+export const coaching = z
+  .strictObject({
+    rows: transferRows,
+    text: z.string().trim().min(1).max(600),
+  })
+  .refine(({ rows }) => rows.every(({ application }) => !/\b(?:I|my|we|our)\b/i.test(application)));
+export const coachingFormat = z.toJSONSchema(coaching);
+delete coachingFormat.$schema;
 
 function summarize(terms, ratings) {
   const credit = { match: 1, partial: 0.5, missing: 0 };

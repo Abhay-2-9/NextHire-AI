@@ -480,6 +480,53 @@ form p {
 .tool .skill-ratings p {
   margin: 0.35rem 0 0;
 }
+.transfer-advice table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 0.9rem 0;
+  color: #e1e3eb;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.transfer-advice :is(th, td) {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.transfer-advice th:first-child {
+  width: 33%;
+  padding-right: 0.85rem;
+}
+.transfer-advice thead th {
+  color: var(--cyan);
+}
+.transfer-advice tbody th,
+.transfer-advice strong {
+  color: white;
+}
+.tool .transfer-advice p {
+  margin: 0;
+  line-height: 1.5;
+}
+.transfer-advice strong {
+  display: block;
+  margin-bottom: 0.2rem;
+}
+@media (max-width: 520px) {
+  .tool .transfer-advice {
+    padding: 0.75rem;
+  }
+  .transfer-advice table {
+    font-size: 0.95em;
+  }
+  .transfer-advice th:first-child {
+    width: 38%;
+    padding-right: 0.5rem;
+  }
+}
 summary {
   cursor: pointer;
   padding: 1rem 0;

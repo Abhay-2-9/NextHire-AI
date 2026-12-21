@@ -283,6 +283,41 @@ function Resume({ data, update }) {
   );
 }
 const ratingLabels = { match: 'Match', partial: 'Partial match', missing: 'No evidence' };
+function TransferAdvice({ result }) {
+  const { transfers, advice, gaps } = result;
+  // Older workspaces have only a paragraph. Keep it readable until the user asks again.
+  if (!transfers?.length) return <Advice>{skillAdvice(advice)}</Advice>;
+  const target = gaps.length === 1 && gaps[0].length <= 40 ? gaps[0] : null;
+  return (
+    <section className="advice transfer-advice">
+      <h3 id="transfer-title">Transferable skills</h3>
+      <table aria-labelledby="transfer-title">
+        <thead>
+          <tr>
+            <th scope="col">Existing skill</th>
+            <th scope="col">
+              {target ? 'How it helps with ' + target : 'How it helps on the job'}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {transfers.map(({ skill, application }, index) => (
+            <tr key={index}>
+              <th scope="row">{skill}</th>
+              <td>{application}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {advice && (
+        <p>
+          <strong>Try this</strong> {advice}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function Gaps({ data, update, visit, modal, saving, issue }) {
   const [have, setHave] = useState(data.skills?.have || ''),
     [need, setNeed] = useState(data.skills?.need || '');
@@ -374,9 +409,11 @@ function Gaps({ data, update, visit, modal, saving, issue }) {
             onBusy={setBusy}
             label="Ask AI about transferable skills"
             payload={{ task: 'skills', have, need }}
-            onResult={({ text }) => update({ skills: { ...result, advice: text } })}
+            onResult={({ rows, text }) =>
+              update({ skills: { ...result, transfers: rows, advice: text } })
+            }
           />
-          <Advice>{skillAdvice(result.advice)}</Advice>
+          <TransferAdvice result={result} />
         </section>
       )}
     </div>

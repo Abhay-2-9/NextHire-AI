@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { maxRequirements, skillsOf, statuses } from '../src/model.js';
-import { assessment, consistentSkills } from './skillComparison.js';
+import { assessment, consistentSkills, transferRows } from './skillComparison.js';
 const required = (n) => z.string().trim().min(1).max(n);
 const text = (n) => z.string().max(n);
 const score = z.number().int().min(0).max(100);
@@ -43,6 +43,7 @@ const fields = {
       gaps: z.array(text(4000)).max(2000),
       score,
       assessment: assessment.optional(),
+      transfers: transferRows.optional(),
       advice: required(6000).optional(),
     })
     .refine(consistentSkills)

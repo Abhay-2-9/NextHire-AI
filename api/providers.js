@@ -45,6 +45,7 @@ export async function hostedText(
               json_schema: {
                 name: {
                   compare: 'skill_comparison',
+                  skills: 'transferable_skills',
                   questions: 'interview_questions',
                   roadmap: 'practice_plan',
                   email: 'email_draft',

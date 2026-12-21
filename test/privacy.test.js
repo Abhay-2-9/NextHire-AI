@@ -91,7 +91,12 @@ for (const input of inputs) {
         const content =
           input.task === 'email'
             ? JSON.stringify({ subject: 'Follow up', body: 'Thanks' })
-            : JSON.stringify({ items: ['One', 'Two', 'Three'] });
+            : input.task === 'skills'
+              ? JSON.stringify({
+                  rows: [{ skill: 'React', application: 'Practice building accessible forms.' }],
+                  text: 'Test a form.',
+                })
+              : JSON.stringify({ items: ['One', 'Two', 'Three'] });
         return Response.json({ choices: [{ message: { content } }] });
       },
     );

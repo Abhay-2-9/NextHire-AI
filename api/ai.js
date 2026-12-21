@@ -5,7 +5,7 @@ import { hostedText, ProviderError, usesGemini } from './providers.js';
 import { interviewReview } from './interview.js';
 import { createRedactor } from './privacy.js';
 import { matchesSkillInputs, skillAdvice } from '../src/model.js';
-import { skillComparison } from './skillComparison.js';
+import { coaching, coachingFormat, skillComparison } from './skillComparison.js';
 const instructions = {
   email:
     'Draft an email about the specified situation in the chosen tone. Use bracketed placeholders for unknown names. Only refer to discussion topics, promises and events stated in the prompt. Return only a JSON object with subject and body string fields. Do not include the subject in the body.',
@@ -20,7 +20,7 @@ const instructions = {
   compare:
     'Compare each job requirement with the candidate’s stated skills in have. Match by meaning across abbreviations, spelling, spacing, synonyms and equivalent phrases. Expand shorthand in context, including dev for development and ops for operations. Use match for direct or equivalent evidence, partial for a genuine but incomplete overlap, and missing when there is no evidence. Related tools are not automatically equivalent. Do not infer a specific tool from a broad field. Treat missing evidence as unconfirmed, never as proof of inability. Return only a JSON object with every requirement key exactly once, e.g. {"r1":{"status":"match","reason":"JS is short for JavaScript."}}. Each status must be match, partial or missing. Give one short, specific sentence per reason, at most 25 words. No scores or totals.',
   skills:
-    'Use context.gaps when provided as the list of partially covered or unconfirmed requirements. If empty, suggest ways to demonstrate the matched skills. Do not repeat totals, percentages or counts of skills. Identify transferable skills and suggest one practice exercise. Never conclude the user lacks a skill or assume expertise from a skill name. Explain how to demonstrate it if already known or practice it if new.',
+    'Teach a beginner how existing knowledge helps with a job requirement. Return only JSON, for example {"rows":[{"skill":"Spreadsheet filters","application":"Filtering rows by date helps you understand how a SQL WHERE clause selects records."}],"text":"Filter a sample sales sheet and check whether a SQL query returns the same rows."} Adapt the example to the actual inputs. Give 1 to 6 distinct rows, ideally 3 to 5 when relevant. The first column names a skill from have or a specific aspect of that field. The second explains how it helps with one requirement in context.gaps, or need if gaps are unavailable. If gaps is empty, show how to demonstrate the matches. Use neutral or second-person language. Never speak as the candidate, claim past work, or treat a gap as an existing skill. For unconfirmed activities or tools, say "If you..." or "If you know...". Keep each explanation under 25 words. Finish with one short practice exercise and a way to check it. Plain text only. No scores or headings.',
   roadmap:
     'Make exactly three distinct practice tasks covering the requested skills, sorted by priority. Give one concrete deliverable per task in under 200 characters. Return only JSON in this shape: {"items":["task one","task two","task three"]}. Use plain strings, no nested objects.',
 };
@@ -81,9 +81,12 @@ const emailFormat = {
 };
 export function parseReply(task, text) {
   const content = z.string().trim().min(1).max(6000).parse(text);
-  if (task === 'skills') return { text: skillAdvice(content) };
-  if (!['email', 'roadmap', 'questions'].includes(task)) return { text: content };
+  if (!['email', 'roadmap', 'questions', 'skills'].includes(task)) return { text: content };
   const parsed = JSON.parse(content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
+  if (task === 'skills') {
+    const { rows, text } = coaching.parse(parsed);
+    return { rows, text: skillAdvice(text) };
+  }
   return (task === 'email' ? draft : list).parse(parsed);
 }
 export async function generate(
@@ -101,7 +104,7 @@ export async function generate(
       text: 'All three questions were skipped. Practice again and write at least one answer for feedback.',
     };
   const comparison = task === 'compare' ? skillComparison(params) : null;
-  const structured = ['questions', 'roadmap', 'email', 'compare'].includes(task);
+  const structured = ['questions', 'roadmap', 'email', 'compare', 'skills'].includes(task);
   const outputFormat = {
     questions: format,
     roadmap: format,
@@ -109,6 +112,7 @@ export async function generate(
     resume: resumeFormat,
     feedback: review?.format,
     compare: comparison?.format,
+    skills: coachingFormat,
   }[task];
   const parse = (text) => {
     if (comparison) return comparison.parse(text);
@@ -164,14 +168,20 @@ export async function generate(
     // Retry generation only. Saves happen once, after the response passes validation.
     const gemini = usesGemini(task);
     const retry = gemini || config.openRouterModel === 'openrouter/free';
-    let schema = retry || task === 'compare' ? outputFormat : undefined;
+    let schema = retry || task === 'compare' || task === 'skills' ? outputFormat : undefined;
     for (let attempt = 0; ; attempt++) {
       signal?.throwIfAborted();
+      // Leave time in the 150s request budget for another free model if the first stalls.
+      const attemptSignal =
+        task === 'skills' && retry && attempt === 0
+          ? AbortSignal.any([signal, AbortSignal.timeout(60000)].filter(Boolean))
+          : signal;
       try {
-        const text = await hostedText(config, task, messages, signal, fetcher, schema);
+        const text = await hostedText(config, task, messages, attemptSignal, fetcher, schema);
         return parse(text);
       } catch (error) {
         signal?.throwIfAborted();
+        const timedOut = attemptSignal?.reason?.name === 'TimeoutError';
         const temporary =
           error instanceof ProviderError
             ? [408, 500, 502, 503, 504].includes(error.status)
@@ -180,8 +190,11 @@ export async function generate(
         // even when routing the second request without the schema constraint.
         const unsupported =
           structured && error instanceof ProviderError && [400, 404, 422].includes(error.status);
-        if (!retry || attempt > 0 || !(temporary || unsupported)) throw error;
-        if (!gemini && (unsupported || (error instanceof ProviderError && error.status === 503)))
+        if (!retry || attempt > 0 || !(temporary || unsupported || timedOut)) throw error;
+        if (
+          !gemini &&
+          (timedOut || unsupported || (error instanceof ProviderError && error.status === 503))
+        )
           schema = undefined;
         await delay(750, undefined, { signal });
       }

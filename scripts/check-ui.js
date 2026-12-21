@@ -9,6 +9,20 @@ import { pages, today } from '../src/model.js';
 const api = createApi({
   file: ':memory:',
   ai: async ({ task }) => {
+    if (task === 'skills')
+      return {
+        rows: [
+          {
+            skill: 'JavaScript functions',
+            application: 'Add parameter types to a familiar function in TypeScript.',
+          },
+          {
+            skill: 'Error handling',
+            application: 'Use Jest to check how a function handles invalid input.',
+          },
+        ],
+        text: 'Write a typed function and test two edge cases.',
+      };
     if (task === 'compare')
       return {
         score: 50,
@@ -272,6 +286,17 @@ try {
   assert.equal(await page.locator('a.task strong').nth(2).textContent(), '50%');
   await go('gaps');
   await save(() => button('Ask AI about transferable skills').click());
+  const transfers = page.getByRole('table', { name: 'Transferable skills' });
+  await transfers.waitFor();
+  assert.equal(await transfers.getByRole('columnheader').count(), 2);
+  assert.equal(await transfers.getByRole('rowheader').count(), 2);
+  await page.reload();
+  await transfers.getByText('Error handling').waitFor();
+  await page
+    .getByText('Write a typed function and test two edge cases.', { exact: false })
+    .waitFor();
+  await page.getByText('Coverage · 50%').waitFor();
+  console.log('PASS two-column skill advice, practice exercise and unchanged score after reload');
   await save(() => button('Add skill gaps to roadmap').click());
   await page.getByText('Practice TypeScript').waitFor();
   await page.getByText('Practice Jest').waitFor();
