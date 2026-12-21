@@ -70,21 +70,29 @@ try {
     [1536, 735],
     [1920, 919],
     [1366, 620],
+    [1024, 1366],
+    [390, 844],
     [390, 674],
     [700, 420],
   ]) {
     await size(width, height);
-    const [header, title, frame, explore] = await Promise.all(
-      ['.bar', '.hero h1', '.frame', '.explore'].map((selector) =>
+    const [header, title, frame, explore, art] = await Promise.all(
+      ['.bar', '.hero h1', '.frame', '.explore', '.backdrop'].map((selector) =>
         page.locator(selector).boundingBox(),
       ),
+    );
+    assert.ok(art.y <= header.y && art.y + art.height >= height, 'Backdrop misses viewport edges');
+    assert.ok(art.y + art.height >= frame.y + frame.height, 'Backdrop ends above the caption');
+    assert.equal(
+      await page.locator('.bar').evaluate((bar) => getComputedStyle(bar).backgroundColor),
+      'rgba(0, 0, 0, 0)',
     );
     assert.ok(title.y >= header.y + header.height + 32, 'Headline needs space below the header');
     assert.ok(frame.y >= title.y + title.height + 12, 'Caption overlaps the headline');
     assert.ok(explore.y >= frame.y + frame.height - 1, 'Next section overlaps the caption');
     if (height >= 600) assert.ok(frame.y + frame.height <= height - 12, 'Caption below the fold');
   }
-  console.log('PASS landing headline spacing and full caption visibility');
+  console.log('PASS continuous landing artwork, headline spacing and full caption visibility');
   await size(320);
   await page.locator('.explore .rainbow').tap();
   await page.locator('.welcome img').evaluate((img) => img.decode());

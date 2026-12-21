@@ -268,6 +268,9 @@ main:focus {
   position: relative;
   z-index: 4;
 }
+.public .bar {
+  background: transparent;
+}
 .signed .bar {
   height: clamp(68px, 5.18vw, 99px);
 }
@@ -419,22 +422,25 @@ main:focus {
 }
 .intro {
   --overlap: min(5.8vw, 11svh);
-  --intro-limit: 50vw;
+  /* One continuous backdrop behind the toolbar, headline and caption. */
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background: #351c31;
+  margin-top: calc(-1 * var(--bar-height));
+  padding-block: var(--bar-height) 1rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(min-content, 1fr) auto;
+  grid-template-rows: minmax(min-content, max(36rem, 42vw)) auto;
+  align-content: safe center;
   /* Reserve the full caption first. On short screens allow natural scrolling. */
-  height: min(var(--intro-limit), 100svh - var(--bar-height) - 1rem);
+  height: 100svh;
   min-height: min-content;
 }
 .hero {
   width: 100%;
   grid-template-columns: minmax(0, 1fr);
-  position: relative;
-  isolation: isolate;
   padding-block: calc(var(--overlap) + 1rem);
-  overflow: hidden;
-  background: #351c31;
   display: grid;
   place-items: center;
 }
@@ -447,12 +453,13 @@ main:focus {
   z-index: -2;
   animation: drift 19s ease-in-out infinite alternate;
 }
-.hero:after {
+.intro:after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   background:
+    linear-gradient(#150e2580, transparent 22%),
     radial-gradient(ellipse at 50% 51%, #291325a8, transparent 68%),
     linear-gradient(0deg, #25132a40, transparent 65%);
 }

@@ -54,8 +54,8 @@ export default function Landing({ signedIn }) {
   return (
     <>
       <div className="intro">
+        <img className="backdrop" alt="" fetchPriority="high" src={montage} />
         <div className="hero">
-          <img className="backdrop" alt="" fetchPriority="high" src={montage} />
           <h1 aria-label="Find Your Role. Get Interview Ready. Land the Job.">
             {['Find Your Role', 'Get Interview Ready', 'Land the Job'].map((line) => (
               <span className="stripe" key={line} data-word={line}>

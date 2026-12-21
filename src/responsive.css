@@ -25,7 +25,6 @@
 }
 @media (max-width: 1199px) {
   .intro {
-    --intro-limit: 590px;
     --overlap: min(7vw, 11svh);
   }
   .frame {
@@ -150,9 +149,6 @@
   }
   .rail .rainbow {
     margin-inline: 22px;
-  }
-  .intro {
-    --intro-limit: 610px;
   }
   .hero h1 {
     font-size: 5.9vw;
@@ -299,7 +295,6 @@
     top: 3%;
   }
   .intro {
-    --intro-limit: 735px;
     --overlap: min(75px, 11svh);
   }
   .hero h1 {
@@ -312,11 +307,12 @@
   .backdrop {
     object-position: 38% 50%;
   }
-  .hero:after {
+  .intro:after {
     background:
+      linear-gradient(#150e2599, transparent 22%),
       radial-gradient(ellipse at 0 0, #f2bd284f, transparent 45%),
       radial-gradient(ellipse at 100% 100%, #06cc754d, transparent 50%),
-      radial-gradient(ellipse at center, #160e22a8, transparent 69%);
+      radial-gradient(ellipse at center, #160e22d9, transparent 80%);
   }
   .hero h1 {
     letter-spacing: -0.029em;
