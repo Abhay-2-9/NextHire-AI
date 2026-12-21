@@ -38,7 +38,9 @@ export async function hostedText(
           model: config.openRouterModel,
           messages,
           stream: false,
-          max_tokens: config.openRouterModel === 'openrouter/free' ? 3200 : 1600,
+          ...(task === 'skills'
+            ? { max_tokens: 1100, reasoning: { enabled: false } }
+            : { max_tokens: config.openRouterModel === 'openrouter/free' ? 3200 : 1600 }),
           ...(responseJsonSchema && {
             response_format: {
               type: 'json_schema',

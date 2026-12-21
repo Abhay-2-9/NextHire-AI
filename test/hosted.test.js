@@ -140,7 +140,9 @@ test('skill coaching follows saved AI gaps and avoids contradictory totals', asy
     undefined,
     { mode: 'hosted' },
     async (_, opts) => {
-      const { messages, response_format } = JSON.parse(opts.body);
+      const { messages, response_format, max_tokens, reasoning } = JSON.parse(opts.body);
+      assert.equal(max_tokens, 1100);
+      assert.equal(reasoning.enabled, false);
       assert.equal(response_format.json_schema.name, 'transferable_skills');
       assert.deepEqual(response_format.json_schema.schema.required, ['rows', 'text']);
       assert.deepEqual(JSON.parse(messages.at(-1).content).context.gaps, skills.gaps);
