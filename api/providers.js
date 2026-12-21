@@ -5,6 +5,8 @@ export class ProviderError extends Error {
   }
 }
 
+export const usesGemini = (task) => task === 'resume' || task === 'feedback';
+
 // Only the requested text and the career context assembled in ai.js leave this server.
 export async function hostedText(
   config,
@@ -14,7 +16,7 @@ export async function hostedText(
   fetcher = fetch,
   responseJsonSchema,
 ) {
-  const gemini = task === 'resume' || task === 'feedback';
+  const gemini = usesGemini(task);
   const [url, headers, body] = gemini
     ? [
         'https://generativelanguage.googleapis.com/v1beta/models/' +

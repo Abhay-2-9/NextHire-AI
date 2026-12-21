@@ -24,7 +24,7 @@ export function interviewReview({ role, questions, answers }) {
         text,
       )
     )
-      throw Error('Missing feedback for a submitted answer');
+      throw new SyntaxError('Missing feedback for a submitted answer');
     return text;
   }
 

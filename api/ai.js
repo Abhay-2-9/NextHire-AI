@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { setTimeout as delay } from 'node:timers/promises';
-import { hostedText, ProviderError } from './providers.js';
+import { hostedText, ProviderError, usesGemini } from './providers.js';
 import { interviewReview } from './interview.js';
 import { createRedactor } from './privacy.js';
 import { compareSkills, skillAdvice } from '../src/model.js';
@@ -150,10 +150,10 @@ export async function generate(
     },
   ];
   if (config.mode === 'hosted') {
-    // Limit retries to the free router. Never retry workspace writes.
-    const free = config.openRouterModel === 'openrouter/free';
-    const retry = free && ['email', 'skills', 'mentor', 'questions', 'roadmap'].includes(task);
-    let schema = free || resumeTask ? outputFormat : review?.format;
+    // Retry generation only. Saves happen once, after the response passes validation.
+    const gemini = usesGemini(task);
+    const retry = gemini || config.openRouterModel === 'openrouter/free';
+    let schema = retry ? outputFormat : undefined;
     for (let attempt = 0; ; attempt++) {
       signal?.throwIfAborted();
       try {
@@ -170,7 +170,7 @@ export async function generate(
         const unsupported =
           structured && error instanceof ProviderError && [400, 404, 422].includes(error.status);
         if (!retry || attempt > 0 || !(temporary || unsupported)) throw error;
-        if (unsupported || (error instanceof ProviderError && error.status === 503))
+        if (!gemini && (unsupported || (error instanceof ProviderError && error.status === 503)))
           schema = undefined;
         await delay(750, undefined, { signal });
       }

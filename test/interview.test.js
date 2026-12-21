@@ -39,6 +39,36 @@ test('pairs short answers with their questions and requires a review for each', 
   assert.equal(reply.text.match(/Try this next/g).length, 3);
 });
 
+test('Gemini retries a temporary failure once with the original feedback schema', async () => {
+  const config = { mode: 'hosted', geminiModel: 'example' };
+  let calls = 0;
+  const reply = await generate(input, {}, undefined, config, async (_, opts) => {
+    calls++;
+    const { generationConfig } = JSON.parse(opts.body);
+    assert.deepEqual(generationConfig.responseJsonSchema.required, ['q1', 'q2', 'q3', 'priority']);
+    if (calls === 1) return new Response(null, { status: 503 });
+    return Response.json({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(result) }] } }],
+    });
+  });
+  assert.equal(calls, 2);
+  assert.match(reply.text, /Question 3/);
+});
+
+test('Gemini retry is bounded and never repeats access, configuration or quota failures', async () => {
+  for (const status of [401, 403, 400, 429, 503]) {
+    let calls = 0;
+    await assert.rejects(
+      generate(input, {}, undefined, { mode: 'hosted' }, async () => {
+        calls++;
+        return new Response(null, { status });
+      }),
+      { status },
+    );
+    assert.equal(calls, status === 503 ? 2 : 1);
+  }
+});
+
 test('a blank middle answer stays skipped and the last answer stays question 3', () => {
   const review = interviewReview({ ...input, answers: ['Yes', '   ', 'No'] });
   assert.deepEqual(Object.keys(review.input.entries), ['q1', 'q3']);
