@@ -420,13 +420,19 @@ main:focus {
 .results button:hover {
   background: var(--active);
 }
+.public main {
+  isolation: isolate;
+}
+.landing-art {
+  position: fixed;
+  inset: 0 0 0 var(--railWidth);
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background: #351c31;
+}
 .intro {
   --overlap: min(5.8vw, 11svh);
-  /* One continuous backdrop behind the toolbar, headline and caption. */
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
-  background: #351c31;
   margin-top: calc(-1 * var(--bar-height));
   padding-block: var(--bar-height) 1rem;
   display: grid;
@@ -453,7 +459,7 @@ main:focus {
   z-index: -2;
   animation: drift 19s ease-in-out infinite alternate;
 }
-.intro:after {
+.landing-art:after {
   content: '';
   position: absolute;
   inset: 0;
@@ -621,6 +627,7 @@ main:focus {
   overflow: hidden;
   padding: 8rem 6% 7rem;
   background:
+    linear-gradient(transparent, #160e2266 22%, #160e2266 60%, transparent),
     radial-gradient(ellipse at bottom right, #22443566, transparent 60%),
     radial-gradient(ellipse at top left, #452d4d40, transparent 50%);
 }

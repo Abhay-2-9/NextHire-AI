@@ -53,8 +53,10 @@ export default function Landing({ signedIn }) {
   }, []);
   return (
     <>
-      <div className="intro">
+      <div className="landing-art" aria-hidden="true">
         <img className="backdrop" alt="" fetchPriority="high" src={montage} />
+      </div>
+      <div className="intro">
         <div className="hero">
           <h1 aria-label="Find Your Role. Get Interview Ready. Land the Job.">
             {['Find Your Role', 'Get Interview Ready', 'Land the Job'].map((line) => (

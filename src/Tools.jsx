@@ -618,7 +618,8 @@ export default function Tools(props) {
               : page === 'practice'
                 ? 'OpenRouter for questions and Gemini for feedback'
                 : 'OpenRouter'}
-            . Remove any sensitive information first.
+            . NextHire masks common personal details before sending, but it can miss some. Remove
+            sensitive information first.
           </p>
         )}
       <div className="panel tool">

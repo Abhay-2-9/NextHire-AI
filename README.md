@@ -6,8 +6,6 @@ Track applications and prepare for interviews in one place. See which skills a r
 
 [![NextHire AI homepage with links to Job Tracker, Resume Lab, Mock Interview, Learning Roadmap, and AI Mentor](docs/images/nexthire-home.png)](https://nexthire-ai-preview.onrender.com/)
 
-<sub>Test preview · Use fictional details and keep personal information out of AI requests.</sub>
-
 ## What you can do
 
 | Tool | How it helps |

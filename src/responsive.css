@@ -95,6 +95,9 @@
   .body {
     margin: 0;
   }
+  .landing-art {
+    left: 0;
+  }
   .mobile {
     display: inline-flex;
     align-items: center;
@@ -307,7 +310,7 @@
   .backdrop {
     object-position: 38% 50%;
   }
-  .intro:after {
+  .landing-art:after {
     background:
       linear-gradient(#150e2599, transparent 22%),
       radial-gradient(ellipse at 0 0, #f2bd284f, transparent 45%),

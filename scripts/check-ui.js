@@ -82,7 +82,10 @@ try {
       ),
     );
     assert.ok(art.y <= header.y && art.y + art.height >= height, 'Backdrop misses viewport edges');
-    assert.ok(art.y + art.height >= frame.y + frame.height, 'Backdrop ends above the caption');
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const scrolled = await page.locator('.backdrop').boundingBox();
+    assert.deepEqual(scrolled, art, 'Landing artwork must stay in view behind the second section');
+    await page.evaluate(() => window.scrollTo(0, 0));
     assert.equal(
       await page.locator('.bar').evaluate((bar) => getComputedStyle(bar).backgroundColor),
       'rgba(0, 0, 0, 0)',
@@ -143,7 +146,9 @@ try {
   await motion.click();
   await go('home');
   await page.waitForFunction(() =>
-    document.getAnimations().some((a) => a.animationName === 'drift'),
+    ['drift', 'tumble'].every((name) =>
+      document.getAnimations().some((a) => a.animationName === name),
+    ),
   );
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForFunction(() => document.getAnimations().length === 0);
