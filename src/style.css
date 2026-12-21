@@ -626,10 +626,7 @@ main:focus {
   overflow-wrap: anywhere;
   overflow: hidden;
   padding: 8rem 6% 7rem;
-  background:
-    linear-gradient(transparent, #160e2266 22%, #160e2266 60%, transparent),
-    radial-gradient(ellipse at bottom right, #22443566, transparent 60%),
-    radial-gradient(ellipse at top left, #452d4d40, transparent 50%);
+  background: linear-gradient(transparent, #160e2266 22%, #160e2266 60%, transparent);
 }
 .explore h2 {
   font-size: 2.35rem;
