@@ -23,6 +23,8 @@ Track applications and prepare for interviews in one place. See which skills a r
 
 Suppose a frontend role calls for TypeScript. If it’s missing from your skills list, you can add it to your roadmap, ask AI Mentor for a practice project, then rehearse explaining it in a mock interview.
 
+**Automatic privacy masking** — Before sending text to Gemini or OpenRouter, NextHire replaces personal details it detects, such as names, email addresses, and phone numbers, with placeholders like `[EMAIL]`. Masking leaves your saved workspace unchanged and can miss some details.
+
 ## App structure
 
 - **Frontend** — React and Vite power the dashboard and practice tools.
