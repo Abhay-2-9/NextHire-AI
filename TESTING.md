@@ -39,10 +39,10 @@ Use account B in the private window. Each new assessment replaces that account�
   - For the first answer, describe the site you built for 20 users.
   - For the second, explain how you handled two teams with different deadlines.
   - For the third, explain what you would learn or fix in your first month.
-- [ ] In **Skill Gaps**, enter `HTML, CSS, JavaScript, React, Git` under your skills. Under required skills, enter `HTML, CSS, JavaScript, React, Git, TypeScript, REST APIs, Jest`. Click **Compare skills**. Expect **63%**.
-- [ ] Click **Add missing skills to roadmap**. In **Learning Roadmap**, expect **1 of 4** tasks complete. Check **Practice jest**. Try adding `PRACTICE JEST` manually. Expect “Already on your roadmap.” Refresh and confirm **2 of 4** tasks are complete with just one Jest task.
+- [ ] In **Skill Gaps**, enter `HTML, CSS, JavaScript, React, Git` under your skills. Under required skills, enter `HTML, CSS, JavaScript, React, Git, TypeScript, REST APIs, Jest`. Click **Compare skills**. Check that OpenRouter explains each requirement. Verify the percentage by counting one point per match and half per partial match, then dividing by the number of requirements. The example scores below assume five matches and three unconfirmed skills (63%).
+- [ ] Click **Add skill gaps to roadmap**. In **Learning Roadmap**, expect **1 of 4** tasks complete. Check **Practice Jest**. Try adding `PRACTICE JEST` manually. Expect “Already on your roadmap.” Refresh and confirm **2 of 4** tasks are complete with just one Jest task.
 - [ ] Open **Career readiness**. The three rows should show **80%, 100%, 63%** and the average should be **81%**. Interview completion measures the number of answers. It does not grade their quality.
-- [ ] Return to **Skill Gaps**. Append `, Jest` to **Your skills** only and click **Compare skills**. Expect **75%** coverage and **85%** readiness. Confirm that both **Career readiness** and **Overview** show **85%** after a refresh.
+- [ ] Return to **Skill Gaps**. Append `, Jest` to **Your skills** only and click **Compare skills**. With six matches and two unconfirmed skills, expect **75%** coverage and **85%** readiness. Confirm that both **Career readiness** and **Overview** show **85%** after a refresh.
 - [ ] Log out of B and sign back in. Check for **2 applications**, **1 interview in Practice history**, **2 of 4 tasks complete** and **85% readiness**. Refresh A in the original window and compare with the counts you recorded in Phase 2. Neither test job should appear in A.
 
 ## 4. Hosted AI
@@ -51,7 +51,7 @@ These requests use provider quota. Use fictional inputs and leave out personal c
 
 - [ ] In **Smart Email Writer**, request a professional thank-you email after a web developer interview. Check subject, message and copy controls. Refresh and find the original draft in **Email history**. NextHire does not send it.
 - [ ] Request AI review of the sample resume. Request interview feedback from **Practice history**. Reopen both tools and check the saved feedback. All three answered questions should have suggestions.
-- [ ] In **Skill Gaps**, ask about transferable skills. In **Learning Roadmap**, request a practice plan. Choose one new suggestion and check that only that task is added.
+- [ ] In **Skill Gaps**, ask about transferable skills after comparing. In **Learning Roadmap**, request a practice plan. Choose one new suggestion and check that only that task is added.
 - [ ] In **AI Mentor**, ask for a seven-day practice plan, then ask “What should I do on Day 1?” Check for two replies together. Start **New chat**, ask a different question and reopen the first conversation from history.
 
 ## 5. Usability and recovery

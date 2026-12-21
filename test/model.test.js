@@ -8,7 +8,7 @@ import {
   today,
   eventsFor,
   checkResume,
-  compareSkills,
+  skillsOf,
   matchesSkillInputs,
   newRoadmapTasks,
   questionsFor,
@@ -99,30 +99,29 @@ test('resume review stores five results without storing the resume itself', () =
   assert.ok(!JSON.stringify(result).includes('me@example.org'));
   assert.equal(checkResume('Projects').score, 20);
 });
-test('skill coverage handles case, repetition, separators and empty requirements', () => {
-  const result = compareSkills('Excel; sql', 'SQL, excel, Excel\nNegotiation');
-  assert.equal(result.score, 67);
-  assert.deepEqual(result.gaps, ['negotiation']);
-  assert.equal(compareSkills('Excel', '').score, null);
+test('skill labels keep their casing and ignore duplicate entries and empty separators', () => {
+  assert.deepEqual(skillsOf('SQL, Excel; excel, Excel\nNegotiation'), [
+    'SQL',
+    'Excel',
+    'Negotiation',
+  ]);
+  assert.deepEqual(skillsOf(', ;\n'), []);
 });
 test('skill results survive reordered storage and only appear for the saved inputs', () => {
-  const result = compareSkills('React', 'React, Jest');
+  const result = { have: 'React', need: 'React, Jest', gaps: ['Jest'], score: 50 };
   const { gaps, have, need, score } = result;
   const reordered = { gaps, have, need, score };
   assert.equal(matchesSkillInputs(null, result), false);
   assert.equal(matchesSkillInputs(reordered, result), true);
   const saved = { ...reordered, advice: 'Write a component test.' };
   assert.equal(matchesSkillInputs(saved, result), true);
-  assert.equal(matchesSkillInputs(saved, compareSkills('React, Jest', need)), false);
-  assert.equal(matchesSkillInputs(saved, compareSkills(have, 'React, Git')), false);
+  assert.equal(matchesSkillInputs(saved, { have: 'React, Jest', need }), false);
+  assert.equal(matchesSkillInputs(saved, { have, need: 'React, Git' }), false);
 });
-test('coverage rounds exact half points up and readiness corrects older rounded scores', () => {
-  const need = Array.from({ length: 40 }, (_, i) => 'skill' + i);
-  const result = compareSkills(need.slice(0, 13).join(','), need.join(','));
-  assert.equal(result.score, 33);
+test('readiness keeps the saved semantic score even when labels differ', () => {
   const profile = initialProfile('Test');
-  profile.skills = { ...result, score: 32 };
-  assert.equal(stats(profile).readiness, 33);
+  profile.skills = { have: 'JS', need: 'JavaScript', gaps: [], score: 100 };
+  assert.equal(stats(profile).readiness, 100);
 });
 test('readiness uses completed checks and the newest interview, counting skips correctly', () => {
   const profile = initialProfile('Priya');
@@ -142,7 +141,12 @@ test('readiness averages all three scores and updates when skill coverage change
   profile.resume = checkResume('me@example.com Projects Skills Education');
   profile.history = [{ questions: questionsFor('Developer'), answers: ['A', 'B', 'C'] }];
   const required = 'HTML, CSS, JS, React, Git, TypeScript, REST, Jest';
-  profile.skills = compareSkills('HTML, CSS, JS, React, Git', required);
+  profile.skills = {
+    have: 'HTML, CSS, JS, React, Git',
+    need: required,
+    score: 63,
+    gaps: ['TypeScript', 'REST', 'Jest'],
+  };
   assert.deepEqual(stats(profile), {
     interviews: 0,
     resume: 80,
@@ -150,7 +154,12 @@ test('readiness averages all three scores and updates when skill coverage change
     skills: 63,
     readiness: 81,
   });
-  profile.skills = compareSkills(profile.skills.have + ', Jest', required);
+  profile.skills = {
+    ...profile.skills,
+    have: profile.skills.have + ', Jest',
+    score: 75,
+    gaps: ['TypeScript', 'REST'],
+  };
   assert.equal(stats(profile).skills, 75);
   assert.equal(stats(profile).readiness, 85);
 });

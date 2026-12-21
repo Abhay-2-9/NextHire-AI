@@ -9,6 +9,16 @@ import { pages, today } from '../src/model.js';
 const api = createApi({
   file: ':memory:',
   ai: async ({ task }) => {
+    if (task === 'compare')
+      return {
+        score: 50,
+        gaps: ['TypeScript', 'Jest'],
+        assessment: [
+          { status: 'match', reason: 'JS is short for JavaScript.' },
+          { status: 'partial', reason: 'JavaScript experience helps with TypeScript.' },
+          { status: 'missing', reason: 'Jest testing is unconfirmed.' },
+        ],
+      };
     if (task === 'email')
       return { subject: 'Interview follow-up', body: 'Thank you for meeting with me.' };
     if (task === 'roadmap') return { items: ['Build an API', 'Add tests', 'Review types'] };
@@ -243,13 +253,31 @@ try {
     'Future',
   ]);
   await go('gaps');
-  await field('Your skills').fill('HTML');
-  await field('Skills in the job description').fill('HTML, TypeScript');
+  const compare = button('Compare skills');
+  assert.ok(await compare.isDisabled());
+  await field('Your skills').fill('JS');
+  await field('Skills in the job description').fill('JavaScript, TypeScript, Jest');
+  await page.route('**/api/ai', unavailable, onceOnly);
+  await compare.click();
+  await page.getByRole('alert').waitFor();
+  assert.equal(await page.locator('.skill-ratings').count(), 0);
+  await save(() => compare.click());
+  await page.getByText('Coverage · 50%').waitFor();
+  assert.equal(await page.locator('.skill-ratings li').count(), 3);
+  await field('Your skills').fill('Python');
+  assert.equal(await page.locator('.skill-ratings').count(), 0);
+  await page.reload();
+  await page.getByText('JS is short for JavaScript.').waitFor();
+  await go('readiness');
+  assert.equal(await page.locator('a.task strong').nth(2).textContent(), '50%');
+  await go('gaps');
   await save(() => button('Ask AI about transferable skills').click());
-  await save(() => button('Add missing skills to roadmap').click());
+  await save(() => button('Add skill gaps to roadmap').click());
+  await page.getByText('Practice TypeScript').waitFor();
+  await page.getByText('Practice Jest').waitFor();
   await button('Suggest a practice plan').click();
   await save(() => button('Add selected tasks').click());
-  assert.equal(await page.locator('.task').count(), 5);
+  assert.equal(await page.locator('.task').count(), 6);
   await go('email');
   await page.evaluate(() =>
     Object.defineProperty(navigator, 'clipboard', {

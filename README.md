@@ -13,7 +13,7 @@ Track applications and prepare for interviews in one place. See which skills a r
 | **Job Tracker** | Save roles, track each application stage, and set interview reminders. |
 | **Resume Lab** | Spot missing sections, check for measurable results, and get AI feedback on your resume. |
 | **Mock Interview** | Practice questions for a specific role, review your answers, and get feedback. |
-| **Skill Gaps** | Compare your skills with a job’s requirements and identify what to practice next. |
+| **Skill Gaps** | See how AI matches your skills to job requirements, recognizes equivalent terms, and explains where you need more practice. |
 | **Learning Roadmap** | Turn missing skills into practice tasks and check them off as you go. |
 | **AI Mentor** | Ask career questions and pick up a previous conversation with a follow-up. |
 | **Smart Email Writer** | Choose a tone and draft an application or follow-up email to review and copy. |
@@ -29,4 +29,4 @@ Suppose a frontend role calls for TypeScript. If it’s missing from your skills
 
 - **Frontend** — React and Vite power the dashboard and practice tools.
 - **Backend** — Render hosts the app and its Node.js/Express API. Clerk handles sign-in, and Neon PostgreSQL stores each account’s workspace and history.
-- **AI** — Gemini reviews resumes and interview answers. OpenRouter provides interview questions, skill advice, practice plans, mentoring, and email drafts.
+- **AI** — Gemini reviews resumes and interview answers. OpenRouter provides interview questions, skill comparisons and advice, practice plans, mentoring, and email drafts.

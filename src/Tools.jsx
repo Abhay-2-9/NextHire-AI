@@ -6,7 +6,8 @@ import { Motion } from './Motion';
 import {
   stats,
   checkResume,
-  compareSkills,
+  maxRequirements,
+  skillsOf,
   skillAdvice,
   matchesSkillInputs,
   newRoadmapTasks,
@@ -281,21 +282,28 @@ function Resume({ data, update }) {
     </form>
   );
 }
-function Gaps({ data, update, visit }) {
+const ratingLabels = { match: 'Match', partial: 'Partial match', missing: 'No evidence' };
+function Gaps({ data, update, visit, modal, saving, issue }) {
   const [have, setHave] = useState(data.skills?.have || ''),
     [need, setNeed] = useState(data.skills?.need || '');
-  const result = compareSkills(have, need);
-  const matches = matchesSkillInputs(data.skills, result);
+  const [busy, setBusy] = useState(false);
+  const terms = skillsOf(need);
+  const overLimit = terms.length > maxRequirements;
+  const result = matchesSkillInputs(data.skills, { have, need }) ? data.skills : null;
+  if (data.demo)
+    return (
+      <div className="stack">
+        <p>Log in to compare your skills with a job using AI and save your results.</p>
+        <button className="button green" onClick={() => modal('login')}>
+          Log in
+        </button>
+      </div>
+    );
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!matches && result.score !== null) update({ skills: result });
-      }}
-    >
+    <div className="stack skill-comparison">
       <p>
-        Enter one skill per line or separate them with commas. This local comparison uses exact
-        names, ignoring case.
+        Separate skills with commas or new lines. AI compares their meaning, including abbreviations
+        and different names for the same skill.
       </p>
       <label>
         Your skills
@@ -315,26 +323,38 @@ function Gaps({ data, update, visit }) {
           onChange={(e) => setNeed(e.target.value)}
         />
       </label>
-      <button disabled={result.score === null} className="button green">
-        Compare skills
-      </button>
-      {!data.demo && (
-        <AIAction
-          disabled={result.score === null}
-          label="Ask AI about transferable skills"
-          payload={{ task: 'skills', have, need }}
-          onResult={({ text }) => update({ skills: { ...result, advice: text } })}
-        />
+      {overLimit && <p role="alert">Compare up to {maxRequirements} job requirements at a time.</p>}
+      <AIAction
+        primary
+        disabled={busy || saving || overLimit || !skillsOf(have).length || !terms.length}
+        onBusy={setBusy}
+        label="Compare skills"
+        payload={{ task: 'compare', have, need }}
+        onResult={({ assessment, score, gaps }) =>
+          update({ skills: { have, need, assessment, score, gaps } })
+        }
+      />
+      {result && !result.assessment && (
+        <p>Your previous score used exact names. Select Compare skills to update it with AI.</p>
       )}
-      {matches && (
+      {result?.assessment && (
         <section aria-live="polite">
           <h2>Coverage · {percent(result.score)}</h2>
           <p>
-            {result.gaps.length
-              ? 'Not listed yet (' + result.gaps.length + '): ' + result.gaps.join(', ')
-              : 'All required skills are listed.'}
+            Each match earns one point. Partial matches earn half a point. Unconfirmed skills earn
+            zero.
           </p>
-          <Advice>{skillAdvice(data.skills.advice)}</Advice>
+          <ul className="skill-ratings">
+            {result.assessment.map(({ status, reason }, index) => (
+              <li key={terms[index]}>
+                <div>
+                  <strong>{terms[index]}</strong>
+                  <span className={status}>{ratingLabels[status]}</span>
+                </div>
+                <p>{reason}</p>
+              </li>
+            ))}
+          </ul>
           {!!result.gaps.length && (
             <button
               type="button"
@@ -346,12 +366,20 @@ function Gaps({ data, update, visit }) {
                 visit('plan');
               }}
             >
-              Add missing skills to roadmap <ArrowRight />
+              Add skill gaps to roadmap <ArrowRight />
             </button>
           )}
+          <AIAction
+            disabled={busy || saving || !!issue}
+            onBusy={setBusy}
+            label="Ask AI about transferable skills"
+            payload={{ task: 'skills', have, need }}
+            onResult={({ text }) => update({ skills: { ...result, advice: text } })}
+          />
+          <Advice>{skillAdvice(result.advice)}</Advice>
         </section>
       )}
-    </form>
+    </div>
   );
 }
 function Plan({ data, update }) {

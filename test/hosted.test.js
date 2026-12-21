@@ -7,14 +7,7 @@ import { createApi } from '../api/app.js';
 import { generate, parseReply } from '../api/ai.js';
 import { hostedText } from '../api/providers.js';
 import { settings } from '../api/settings.js';
-import {
-  checkResume,
-  compareSkills,
-  emptyJob,
-  matchesSkillInputs,
-  questionsFor,
-  stats,
-} from '../src/model.js';
+import { checkResume, emptyJob, matchesSkillInputs, questionsFor, stats } from '../src/model.js';
 
 test('incomplete hosted configuration cannot silently switch to local authentication', () => {
   for (const input of [
@@ -121,22 +114,30 @@ test('mentor passes prior turns in order without sharing database identifiers', 
   });
 });
 
-test('skill coaching uses the exact gaps and avoids contradictory totals', async () => {
+test('skill coaching follows saved AI gaps and avoids contradictory totals', async () => {
   const input = {
     task: 'skills',
     have: 'JavaScript, Node.js, Jest',
     need: 'Node.js, TypeScript, SQL, REST APIs, Jest, sql',
   };
   const content = 'Practice all four unconfirmed areas in one project. Write four tests.';
-  const result = await generate(input, {}, undefined, { mode: 'hosted' }, async (_, opts) => {
-    const { messages } = JSON.parse(opts.body);
-    assert.deepEqual(JSON.parse(messages.at(-1).content).context.unlistedSkills, [
-      'typescript',
-      'sql',
-      'rest apis',
-    ]);
-    return Response.json({ choices: [{ message: { content } }] });
-  });
+  const skills = {
+    have: input.have,
+    need: input.need,
+    assessment: [],
+    gaps: ['TypeScript', 'REST APIs'],
+  };
+  const result = await generate(
+    input,
+    { skills },
+    undefined,
+    { mode: 'hosted' },
+    async (_, opts) => {
+      const { messages } = JSON.parse(opts.body);
+      assert.deepEqual(JSON.parse(messages.at(-1).content).context.gaps, skills.gaps);
+      return Response.json({ choices: [{ message: { content } }] });
+    },
+  );
   assert.equal(result.text, 'Practice these unconfirmed areas in one project. Write four tests.');
 });
 
@@ -378,7 +379,7 @@ test('hosted workspaces, emails and chats stay separate in both directions after
       ],
       tasks: [{ title: account + ' task', done: account === 'first' }],
       resume: { ...checkResume('Projects'), advice: account + ' feedback' },
-      skills: compareSkills(account, account + ', SQL'),
+      skills: { have: account, need: account + ', SQL', score: 50, gaps: ['SQL'] },
       history: [
         {
           role: account,
@@ -486,10 +487,17 @@ test('hosted API uses PostgreSQL and isolates email history, with simulated iden
   await call('workspace', { revision: session.revision, patch: { role: 'Developer' } });
   await call('workspace', { revision: session.revision, patch: { role: 'Stale' } }, 409);
   assert.equal((await call('session')).session.data.role, 'Developer');
-  const comparison = compareSkills(
-    'HTML, CSS, JavaScript, React, Git',
-    'HTML, CSS, JavaScript, React, Git, TypeScript, REST APIs, Jest',
-  );
+  const comparison = {
+    have: 'HTML, CSS, JS, React, Git',
+    need: 'HTML, CSS, JavaScript, React, Git, TypeScript, REST APIs, Jest',
+    gaps: ['TypeScript', 'REST APIs', 'Jest'],
+    score: 63,
+    assessment: Array.from({ length: 8 }, (_, i) =>
+      i < 5
+        ? { status: 'match', reason: 'Skill confirmed.' }
+        : { status: 'missing', reason: 'No evidence.' },
+    ),
+  };
   const tasks = comparison.gaps.map((skill) => ({ title: 'Practice ' + skill, done: false }));
   const saved = await call('workspace', {
     revision: (await call('session')).session.revision,
@@ -528,7 +536,15 @@ test('hosted API uses PostgreSQL and isolates email history, with simulated iden
   assert.equal(stats(reloaded).readiness, 81);
   await call('workspace', {
     revision: updated.revision,
-    patch: { skills: compareSkills(skills.have + ', Jest', skills.need) },
+    patch: {
+      skills: {
+        ...comparison,
+        have: skills.have + ', Jest',
+        score: 75,
+        gaps: comparison.gaps.slice(0, 2),
+        assessment: comparison.assessment.with(7, { status: 'match', reason: 'Jest is listed.' }),
+      },
+    },
   });
   const changed = (await call('session')).session.data;
   assert.equal(stats(changed).readiness, 85);

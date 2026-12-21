@@ -445,6 +445,41 @@ form p {
 .tool .hint {
   color: #94eac6;
 }
+.skill-comparison .green {
+  width: 100%;
+}
+.skill-comparison section .ai-action {
+  margin: 1rem 0;
+}
+.skill-ratings {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0;
+}
+.skill-ratings li {
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.skill-ratings li div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.85rem;
+}
+.skill-ratings span {
+  font-size: 0.9em;
+  font-weight: bold;
+  color: #ffacac;
+}
+.skill-ratings .match {
+  color: var(--mint);
+}
+.skill-ratings .partial {
+  color: var(--yellow);
+}
+.tool .skill-ratings p {
+  margin: 0.35rem 0 0;
+}
 summary {
   cursor: pointer;
   padding: 1rem 0;

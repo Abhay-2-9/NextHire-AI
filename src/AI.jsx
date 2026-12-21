@@ -37,7 +37,15 @@ export function AIText({ children }) {
   );
 }
 
-export function AIAction({ payload, label, onResult, disabled = false, endpoint = 'ai' }) {
+export function AIAction({
+  payload,
+  label,
+  onResult,
+  disabled = false,
+  endpoint = 'ai',
+  primary = false,
+  onBusy,
+}) {
   const request = useRequest();
   const [busy, setBusy] = useState(false);
   const [error, warn] = useState('');
@@ -51,6 +59,7 @@ export function AIAction({ payload, label, onResult, disabled = false, endpoint 
     const abort = new AbortController();
     controller.current = abort;
     setBusy(true);
+    onBusy?.(true);
     warn('');
     try {
       const result = await request(endpoint, payload, abort.signal);
@@ -58,7 +67,10 @@ export function AIAction({ payload, label, onResult, disabled = false, endpoint 
     } catch (e) {
       if (!abort.signal.aborted) warn(e.message);
     } finally {
-      if (controller.current === abort) setBusy(false);
+      if (controller.current === abort) {
+        setBusy(false);
+        onBusy?.(false);
+      }
     }
   }
   return (
@@ -71,7 +83,12 @@ export function AIAction({ payload, label, onResult, disabled = false, endpoint 
           </button>
         </>
       ) : (
-        <button className="button ai-button" type="button" disabled={disabled} onClick={ask}>
+        <button
+          className={primary ? 'button green' : 'button ai-button'}
+          type="button"
+          disabled={disabled}
+          onClick={ask}
+        >
           <Sparkles />
           {label}
         </button>

@@ -272,6 +272,10 @@ export function createApi({
         return res.status(503).json({
           error: 'The AI provider denied access. Check the API key, credits and model permissions.',
         });
+      if (req.body.task === 'compare' && !hosted)
+        return res
+          .status(503)
+          .json({ error: 'Skill comparison requires OpenRouter in hosted mode.' });
       res.status(503).json({
         error: hosted
           ? 'The AI provider could not return a usable response. Please try again in a moment.'

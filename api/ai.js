@@ -4,7 +4,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { hostedText, ProviderError, usesGemini } from './providers.js';
 import { interviewReview } from './interview.js';
 import { createRedactor } from './privacy.js';
-import { compareSkills, skillAdvice } from '../src/model.js';
+import { matchesSkillInputs, skillAdvice } from '../src/model.js';
+import { skillComparison } from './skillComparison.js';
 const instructions = {
   email:
     'Draft an email about the specified situation in the chosen tone. Use bracketed placeholders for unknown names. Only refer to discussion topics, promises and events stated in the prompt. Return only a JSON object with subject and body string fields. Do not include the subject in the body.',
@@ -16,8 +17,10 @@ const instructions = {
     'Write exactly three distinct, concise interview questions tailored to the specified role and focus. Include one behavioral and one practical scenario question. Check technical premises. Ask separately how to measure a problem and how to fix it. Return only JSON in this shape: {"items":["question one","question two","question three"]}. Use plain strings, no nested objects.',
   feedback:
     'All entries are answered. Review each entry under its original key, including short, uncertain or off-topic answers. Give specific feedback on what the answer says and one concrete improvement tied to its question. Correct faulty assumptions in the question or answer. Distinguish measurement and profiling tools from optimization techniques. Explain what each tool actually does. Never label entries skipped or unanswered. Return only JSON with a feedback and improvement string for each key and one overall priority string. Do not add headings or question numbers to the strings.',
+  compare:
+    'Compare each job requirement with the candidate’s stated skills in have. Match by meaning across abbreviations, spelling, spacing, synonyms and equivalent phrases. Expand shorthand in context, including dev for development and ops for operations. Use match for direct or equivalent evidence, partial for a genuine but incomplete overlap, and missing when there is no evidence. Related tools are not automatically equivalent. Do not infer a specific tool from a broad field. Treat missing evidence as unconfirmed, never as proof of inability. Return only a JSON object with every requirement key exactly once, e.g. {"r1":{"status":"match","reason":"JS is short for JavaScript."}}. Each status must be match, partial or missing. Give one short, specific sentence per reason, at most 25 words. No scores or totals.',
   skills:
-    'The app already shows coverage and the exact unlisted skills in context.unlistedSkills. Use that list as the source of truth. Do not repeat totals, percentages or counts of skills. Identify transferable skills and suggest one practice exercise. A skill absent from the list is unconfirmed. Never conclude the user lacks it or assume expertise from a skill name. Explain how to demonstrate it if already known or practice it if new.',
+    'Use context.gaps when provided as the list of partially covered or unconfirmed requirements. If empty, suggest ways to demonstrate the matched skills. Do not repeat totals, percentages or counts of skills. Identify transferable skills and suggest one practice exercise. Never conclude the user lacks a skill or assume expertise from a skill name. Explain how to demonstrate it if already known or practice it if new.',
   roadmap:
     'Make exactly three distinct practice tasks covering the requested skills, sorted by priority. Give one concrete deliverable per task in under 200 characters. Return only JSON in this shape: {"items":["task one","task two","task three"]}. Use plain strings, no nested objects.',
 };
@@ -97,25 +100,31 @@ export async function generate(
     return {
       text: 'All three questions were skipped. Practice again and write at least one answer for feedback.',
     };
-  const structured = task === 'questions' || task === 'roadmap' || task === 'email';
-  const resumeTask = task === 'resume';
-  const outputFormat = resumeTask
-    ? resumeFormat
-    : task === 'email'
-      ? emailFormat
-      : structured
-        ? format
-        : review?.format;
+  const comparison = task === 'compare' ? skillComparison(params) : null;
+  const structured = ['questions', 'roadmap', 'email', 'compare'].includes(task);
+  const outputFormat = {
+    questions: format,
+    roadmap: format,
+    email: emailFormat,
+    resume: resumeFormat,
+    feedback: review?.format,
+    compare: comparison?.format,
+  }[task];
   const parse = (text) => {
-    if (resumeTask) return parseResume(text, redact(params.resume));
+    if (comparison) return comparison.parse(text);
+    if (task === 'resume') return parseResume(text, redact(params.resume));
     return review ? review.parse(text) : parseReply(task, text);
   };
   const context =
     task === 'email'
       ? undefined
       : { role: profile.role, experience: profile.experience, goal: profile.goal };
-  if (task === 'skills') {
-    context.unlistedSkills = compareSkills(params.have, params.need).gaps;
+  if (
+    task === 'skills' &&
+    profile.skills?.assessment &&
+    matchesSkillInputs(profile.skills, params)
+  ) {
+    context.gaps = profile.skills.gaps;
   }
   if (task === 'mentor') {
     delete params.threadId;
@@ -144,16 +153,18 @@ export async function generate(
     {
       role: 'user',
       // Redact string values before JSON escaping, including nested interview answers.
-      content: JSON.stringify(review?.input ?? { context, ...params }, (_, value) =>
-        typeof value === 'string' ? redact(value) : value,
+      content: JSON.stringify(
+        comparison?.input ?? review?.input ?? { context, ...params },
+        (_, value) => (typeof value === 'string' ? redact(value) : value),
       ),
     },
   ];
+  if (comparison && config.mode !== 'hosted') throw new ProviderError(503);
   if (config.mode === 'hosted') {
     // Retry generation only. Saves happen once, after the response passes validation.
     const gemini = usesGemini(task);
     const retry = gemini || config.openRouterModel === 'openrouter/free';
-    let schema = retry ? outputFormat : undefined;
+    let schema = retry || task === 'compare' ? outputFormat : undefined;
     for (let attempt = 0; ; attempt++) {
       signal?.throwIfAborted();
       try {

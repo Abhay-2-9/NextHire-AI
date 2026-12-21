@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { createApi } from '../api/app.js';
-import { emptyJob, checkResume, compareSkills, questionsFor } from '../src/model.js';
+import { emptyJob, checkResume, questionsFor } from '../src/model.js';
 
 async function server(options = {}) {
   const app = createApi({ file: ':memory:', ...options });
@@ -89,7 +89,7 @@ test('real workspace data persists after SQLite closes and reopens', async (t) =
       },
     ],
     tasks: [{ title: 'Practice presenting', done: true }],
-    skills: compareSkills('excel', 'excel, sql'),
+    skills: { have: 'excel', need: 'excel, sql', score: 50, gaps: ['sql'] },
     resume: { ...checkResume('Projects'), advice: 'Add more detail.' },
     history: [
       {

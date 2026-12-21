@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { statuses } from '../src/model.js';
+import { maxRequirements, skillsOf, statuses } from '../src/model.js';
+import { assessment, consistentSkills } from './skillComparison.js';
 const required = (n) => z.string().trim().min(1).max(n);
 const text = (n) => z.string().max(n);
 const score = z.number().int().min(0).max(100);
@@ -41,8 +42,10 @@ const fields = {
       need: text(4000),
       gaps: z.array(text(4000)).max(2000),
       score,
+      assessment: assessment.optional(),
       advice: required(6000).optional(),
     })
+    .refine(consistentSkills)
     .nullable(),
 };
 export const changes = z.strictObject({
@@ -87,6 +90,18 @@ export const aiInput = z.discriminatedUnion('task', [
     questions: interview.shape.questions,
     answers: interview.shape.answers,
   }),
-  z.strictObject({ task: z.literal('skills'), have: text(4000), need: required(4000) }),
+  z.strictObject({
+    task: z.literal('compare'),
+    have: text(4000).refine((value) => skillsOf(value).length > 0),
+    need: text(4000).refine((value) => {
+      const count = skillsOf(value).length;
+      return count > 0 && count <= maxRequirements;
+    }),
+  }),
+  z.strictObject({
+    task: z.literal('skills'),
+    have: text(4000),
+    need: text(4000).refine((value) => !!value.trim()),
+  }),
   z.strictObject({ task: z.literal('roadmap'), gaps: z.array(required(400)).min(1).max(10) }),
 ]);

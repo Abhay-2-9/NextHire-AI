@@ -95,11 +95,7 @@ export function stats(data) {
     : data.demo
       ? 70
       : null;
-  const skills = data.skills
-    ? compareSkills(data.skills.have, data.skills.need).score
-    : data.demo
-      ? 76
-      : null;
+  const skills = data.skills?.score ?? (data.demo ? 76 : null);
   const scores = [resume, practice, skills].filter((n) => n !== null);
   const readiness = scores.length
     ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
@@ -122,26 +118,16 @@ export function checkResume(text) {
   ];
   return { checks, score: checks.filter((c) => c[1]).length * 20 };
 }
-export const skillsOf = (text) => [
-  ...new Set(
-    text
-      .split(/[,;\n]/)
-      .map((s) => s.toLowerCase().trim())
-      .filter(Boolean),
-  ),
-];
-export function compareSkills(have, need) {
-  const known = new Set(skillsOf(have)),
-    required = skillsOf(need);
-  const gaps = required.filter((s) => !known.has(s));
-  return {
-    have,
-    need,
-    gaps,
-    score: required.length
-      ? Math.round((100 * (required.length - gaps.length)) / required.length)
-      : null,
-  };
+export const maxRequirements = 30;
+// Preserve the original labels and order. Only the model decides which skills correspond.
+export function skillsOf(text) {
+  const labels = new Map();
+  for (const entry of text.split(/[,;\n]/)) {
+    const label = entry.trim().replace(/\s+/g, ' ');
+    const key = label.toLowerCase();
+    if (label && !labels.has(key)) labels.set(key, label);
+  }
+  return [...labels.values()];
 }
 // Keep existing tasks and their completion state when adding suggestions a second time.
 export function newRoadmapTasks(tasks, titles) {
