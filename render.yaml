@@ -1,4 +1,4 @@
-# One free Node web service. Render supplies PORT and RENDER_EXTERNAL_URL.
+# Keep the previous URL live during the move. Each service gets its own RENDER_EXTERNAL_URL.
 services:
   - type: web
     name: nexthire-ai
@@ -32,3 +32,35 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+  - type: web
+    name: next-hire-ai
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build && node scripts/check-migration.js
+    startCommand: npm run check:deploy && npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: '24.24.0'
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: '0.0.0.0'
+      - key: NEXTHIRE_MODE
+        value: hosted
+      - key: NEXTHIRE_PREVIEW
+        value: render
+      - key: OPENROUTER_MODEL
+        value: openrouter/free
+      - key: GEMINI_MODEL
+        value: gemini-flash-lite-latest
+      - key: CLERK_PUBLISHABLE_KEY
+        fromService: { type: web, name: nexthire-ai, envVarKey: CLERK_PUBLISHABLE_KEY }
+      - key: CLERK_SECRET_KEY
+        fromService: { type: web, name: nexthire-ai, envVarKey: CLERK_SECRET_KEY }
+      - key: DATABASE_URL
+        fromService: { type: web, name: nexthire-ai, envVarKey: DATABASE_URL }
+      - key: OPENROUTER_API_KEY
+        fromService: { type: web, name: nexthire-ai, envVarKey: OPENROUTER_API_KEY }
+      - key: GEMINI_API_KEY
+        fromService: { type: web, name: nexthire-ai, envVarKey: GEMINI_API_KEY }
