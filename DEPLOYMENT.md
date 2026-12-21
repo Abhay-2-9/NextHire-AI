@@ -42,7 +42,7 @@ without `NEXTHIRE_PREVIEW` and follow the steps below.
 
 ### 1. Choose the files
 
-Start from the extracted release ZIP. Its root contains `package.json`, `src` and `api`. If deploying directly from the combined project instead, select `nexthire` as the service root. The parent repository has a separate QuickAI workflow that runs on pushes to main. Keep the release in its own repository to avoid triggering that workflow.
+Start from the extracted release ZIP. Its root contains `package.json`, `src` and `api`. If deploying directly from the combined project instead, select `nexthire` as the service root.
 
 To create a fresh archive from the original project on Windows, open PowerShell inside `nexthire` and run `./scripts/package-release.ps1`. Rebuild the archive after any code changes. The archive contains source and the dependency lockfile. The build happens on the host.
 
