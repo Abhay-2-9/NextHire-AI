@@ -60,6 +60,48 @@ test('provider adapters use the correct key and decode structured replies', asyn
   assert.deepEqual(parseReply('resume', content), { text: 'Sample feedback' });
 });
 
+test('resume rewrites must use the quoted achievement, not separate skills or job requirements', async () => {
+  const source = 'Built a searchable library for 20 users, reduced load time by 25%.';
+  const resume = 'Projects: ' + source + ' Skills: JavaScript, React.';
+  const review = async (rewrite, quote = source) => {
+    const result = await generate(
+      { task: 'resume', resume, description: 'React and Jest developer' },
+      {},
+      undefined,
+      { mode: 'hosted' },
+      async (_, opts) => {
+        const { generationConfig } = JSON.parse(opts.body);
+        assert.deepEqual(generationConfig.responseJsonSchema.required, [
+          'suggestions',
+          'source',
+          'rewrite',
+        ]);
+        const text = JSON.stringify({
+          suggestions: ['First', 'Second', 'Third'],
+          source: quote,
+          rewrite,
+        });
+        return Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
+      },
+    );
+    assert.match(result.text, /3\. Third/);
+    return result.text;
+  };
+  assert.match(
+    await review('Built a library for 20 users. Reduced load time by 25%.'),
+    /Suggested bullet/,
+  );
+  for (const bullet of [
+    source + ' Used React.',
+    source + ' Used Jest.',
+    source.replace('25%', '50%'),
+  ]) {
+    assert.doesNotMatch(await review(bullet), /Suggested bullet/);
+  }
+  assert.doesNotMatch(await review('Built with React', 'Built with React'), /Suggested bullet/);
+  assert.doesNotMatch(await review(source + ' React', resume), /Suggested bullet/);
+});
+
 test('mentor passes prior turns in order without sharing database identifiers', async () => {
   const profile = {
     tasks: [],

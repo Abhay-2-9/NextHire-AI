@@ -85,7 +85,7 @@ for (const input of inputs) {
                   q1: { feedback: 'Good', improvement: 'More detail' },
                   priority: 'Projects',
                 })
-              : 'Review';
+              : JSON.stringify({ suggestions: ['One', 'Two', 'Three'], source: '', rewrite: '' });
           return Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
         }
         const content =
