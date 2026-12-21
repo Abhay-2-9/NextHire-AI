@@ -53,23 +53,25 @@ export default function Landing({ signedIn }) {
   }, []);
   return (
     <>
-      <div className="hero">
-        <img className="backdrop" alt="" fetchPriority="high" src={montage} />
-        <h1 aria-label="Find Your Role. Get Interview Ready. Land the Job.">
-          {['Find Your Role', 'Get Interview Ready', 'Land the Job'].map((line) => (
-            <span className="stripe" key={line} data-word={line}>
-              {line}
-            </span>
-          ))}
-        </h1>
-      </div>
-      <div className="frame">
-        <p>
-          NextHire AI helps you prepare for the job you want. Track applications,{' '}
-          <a href="#resume">tailor your resume</a> and practice{' '}
-          <a href="#practice">role-specific interview questions</a>. Get feedback on your answers
-          and know what to work on next.
-        </p>
+      <div className="intro">
+        <div className="hero">
+          <img className="backdrop" alt="" fetchPriority="high" src={montage} />
+          <h1 aria-label="Find Your Role. Get Interview Ready. Land the Job.">
+            {['Find Your Role', 'Get Interview Ready', 'Land the Job'].map((line) => (
+              <span className="stripe" key={line} data-word={line}>
+                {line}
+              </span>
+            ))}
+          </h1>
+        </div>
+        <div className="frame">
+          <p>
+            NextHire AI helps you prepare for the job you want. Track applications,{' '}
+            <a href="#resume">tailor your resume</a> and practice{' '}
+            <a href="#practice">role-specific interview questions</a>. Get feedback on your answers
+            and know what to work on next.
+          </p>
+        </div>
       </div>
       <section className="explore" ref={lower}>
         {[BriefcaseBusiness, FileText, CalendarDays, GraduationCap].map((Icon, n) => (

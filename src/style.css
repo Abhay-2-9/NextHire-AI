@@ -47,6 +47,7 @@ body:has(dialog[open]) {
 }
 .app {
   --railWidth: max(10.5rem, clamp(178px, 13.46vw, 252px));
+  --bar-height: max(3.25rem, clamp(72px, 5.65vw, 105px));
   --gap: clamp(16px, 1.38vw, 28px);
 }
 .body {
@@ -257,7 +258,7 @@ main:focus {
 }
 .bar {
   container: toolbar / inline-size;
-  height: clamp(72px, 5.65vw, 105px);
+  height: var(--bar-height);
   min-height: 3.25rem;
   display: flex;
   align-items: center;
@@ -416,12 +417,22 @@ main:focus {
 .results button:hover {
   background: var(--active);
 }
+.intro {
+  --overlap: min(5.8vw, 11svh);
+  --intro-limit: 50vw;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  /* Reserve the full caption first. On short screens allow natural scrolling. */
+  height: min(var(--intro-limit), 100svh - var(--bar-height) - 1rem);
+  min-height: min-content;
+}
 .hero {
   width: 100%;
   grid-template-columns: minmax(0, 1fr);
   position: relative;
   isolation: isolate;
-  aspect-ratio: 1447/733;
+  padding-block: calc(var(--overlap) + 1rem);
   overflow: hidden;
   background: #351c31;
   display: grid;
@@ -555,7 +566,7 @@ main:focus {
   --step: 0.47vw;
   position: relative;
   width: 50%;
-  margin: -6.74% auto 0;
+  margin: calc(-1 * var(--overlap)) auto 0;
   left: -1.8%;
   padding: var(--step);
   background: conic-gradient(from var(--angle, 45deg), #d58fb0, #fad471, #1acb90, #04c7df, #d58fb0);

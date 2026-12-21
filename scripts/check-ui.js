@@ -66,6 +66,26 @@ try {
     ),
     false,
   );
+  for (const [width, height] of [
+    [1536, 735],
+    [1920, 919],
+    [1366, 620],
+    [390, 674],
+    [700, 420],
+  ]) {
+    await size(width, height);
+    const [header, title, frame, explore] = await Promise.all(
+      ['.bar', '.hero h1', '.frame', '.explore'].map((selector) =>
+        page.locator(selector).boundingBox(),
+      ),
+    );
+    assert.ok(title.y >= header.y + header.height + 32, 'Headline needs space below the header');
+    assert.ok(frame.y >= title.y + title.height + 12, 'Caption overlaps the headline');
+    assert.ok(explore.y >= frame.y + frame.height - 1, 'Next section overlaps the caption');
+    if (height >= 600) assert.ok(frame.y + frame.height <= height - 12, 'Caption below the fold');
+  }
+  console.log('PASS landing headline spacing and full caption visibility');
+  await size(320);
   await page.locator('.explore .rainbow').tap();
   await page.locator('.welcome img').evaluate((img) => img.decode());
   await page.locator('.demo-notice').waitFor();

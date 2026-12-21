@@ -24,12 +24,12 @@
   }
 }
 @media (max-width: 1199px) {
-  .hero {
-    min-height: 460px;
+  .intro {
+    --intro-limit: 590px;
+    --overlap: min(7vw, 11svh);
   }
   .frame {
     width: 59%;
-    margin-top: -7.5%;
   }
   .frame p {
     font-size: 18px;
@@ -151,8 +151,8 @@
   .rail .rainbow {
     margin-inline: 22px;
   }
-  .hero {
-    min-height: 490px;
+  .intro {
+    --intro-limit: 610px;
   }
   .hero h1 {
     font-size: 5.9vw;
@@ -182,6 +182,7 @@
 @media (max-width: 760px) {
   .app {
     --gap: 14px;
+    --bar-height: max(3.25rem, 64px);
   }
   .bar,
   .signed .bar {
@@ -297,8 +298,9 @@
   .orbit {
     top: 3%;
   }
-  .hero {
-    min-height: clamp(435px, 67vh, 600px);
+  .intro {
+    --intro-limit: 735px;
+    --overlap: min(75px, 11svh);
   }
   .hero h1 {
     font-size: 7.7vw;
@@ -324,7 +326,6 @@
   }
   .frame {
     width: 89%;
-    margin-top: -75px;
   }
   .frame p {
     font-size: clamp(17px, 3.3vw, 20px);
