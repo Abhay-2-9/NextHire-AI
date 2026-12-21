@@ -268,20 +268,37 @@ try {
   ]);
   await go('gaps');
   const compare = button('Compare skills');
+  const ratings = page.getByRole('table', { name: 'Skill comparison' });
   assert.ok(await compare.isDisabled());
   await field('Your skills').fill('JS');
   await field('Skills in the job description').fill('JavaScript, TypeScript, Jest');
   await page.route('**/api/ai', unavailable, onceOnly);
   await compare.click();
   await page.getByRole('alert').waitFor();
-  assert.equal(await page.locator('.skill-ratings').count(), 0);
+  assert.equal(await ratings.count(), 0);
   await save(() => compare.click());
   await page.getByText('Coverage · 50%').waitFor();
-  assert.equal(await page.locator('.skill-ratings li').count(), 3);
+  assert.deepEqual(await ratings.getByRole('columnheader').allTextContents(), [
+    'Skill',
+    'Match status',
+    'Explanation',
+  ]);
+  const expectedRatings = [
+    ['JavaScript', 'Match', 'JS is short for JavaScript.'],
+    ['TypeScript', 'Partial match', 'JavaScript experience helps with TypeScript.'],
+    ['Jest', 'No evidence', 'Jest testing is unconfirmed.'],
+  ];
+  const readRatings = () =>
+    ratings.evaluate((table) =>
+      Array.from(table.tBodies[0].rows, (row) => Array.from(row.cells, (cell) => cell.textContent)),
+    );
+  assert.deepEqual(await readRatings(), expectedRatings);
   await field('Your skills').fill('Python');
-  assert.equal(await page.locator('.skill-ratings').count(), 0);
+  assert.equal(await ratings.count(), 0);
   await page.reload();
-  await page.getByText('JS is short for JavaScript.').waitFor();
+  await ratings.waitFor();
+  assert.deepEqual(await readRatings(), expectedRatings);
+  console.log('PASS three-column skill comparison with all match statuses after reload');
   await go('readiness');
   assert.equal(await page.locator('a.task strong').nth(2).textContent(), '50%');
   await go('gaps');

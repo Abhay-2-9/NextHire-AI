@@ -291,7 +291,7 @@ function TransferAdvice({ result }) {
   return (
     <section className="advice transfer-advice">
       <h3 id="transfer-title">Transferable skills</h3>
-      <table aria-labelledby="transfer-title">
+      <table className="skill-table" aria-labelledby="transfer-title">
         <thead>
           <tr>
             <th scope="col">Existing skill</th>
@@ -379,17 +379,24 @@ function Gaps({ data, update, visit, modal, saving, issue }) {
             Each match earns one point. Partial matches earn half a point. Unconfirmed skills earn
             zero.
           </p>
-          <ul className="skill-ratings">
-            {result.assessment.map(({ status, reason }, index) => (
-              <li key={terms[index]}>
-                <div>
-                  <strong>{terms[index]}</strong>
-                  <span className={status}>{ratingLabels[status]}</span>
-                </div>
-                <p>{reason}</p>
-              </li>
-            ))}
-          </ul>
+          <table className="skill-table skill-ratings" aria-label="Skill comparison">
+            <thead>
+              <tr>
+                <th scope="col">Skill</th>
+                <th scope="col">Match status</th>
+                <th scope="col">Explanation</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.assessment.map(({ status, reason }, index) => (
+                <tr key={terms[index]}>
+                  <th scope="row">{terms[index]}</th>
+                  <td className={status}>{ratingLabels[status]}</td>
+                  <td>{reason}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
           {!!result.gaps.length && (
             <button
               type="button"

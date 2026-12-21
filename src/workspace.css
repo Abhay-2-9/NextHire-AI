@@ -451,25 +451,14 @@ form p {
 .skill-comparison section .ai-action {
   margin: 1rem 0;
 }
-.skill-ratings {
-  list-style: none;
-  padding: 0;
-  margin: 1rem 0;
+.skill-ratings th:first-child {
+  width: 24%;
 }
-.skill-ratings li {
-  padding: 0.85rem 0;
-  border-bottom: 1px solid var(--line);
+.skill-ratings th:nth-child(2) {
+  width: 21%;
 }
-.skill-ratings li div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.85rem;
-}
-.skill-ratings span {
-  font-size: 0.9em;
+.skill-ratings td:nth-child(2) {
   font-weight: bold;
-  color: #ffacac;
 }
 .skill-ratings .match {
   color: var(--mint);
@@ -477,10 +466,10 @@ form p {
 .skill-ratings .partial {
   color: var(--yellow);
 }
-.tool .skill-ratings p {
-  margin: 0.35rem 0 0;
+.skill-ratings .missing {
+  color: #ffacac;
 }
-.transfer-advice table {
+.skill-table {
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
@@ -490,20 +479,22 @@ form p {
   text-align: left;
   overflow-wrap: anywhere;
 }
-.transfer-advice :is(th, td) {
+.skill-table :is(th, td) {
   text-align: left;
   vertical-align: top;
   padding: 0.75rem 0;
   border-bottom: 1px solid var(--line);
 }
-.transfer-advice th:first-child {
-  width: 33%;
+.skill-table :is(th, td):not(:last-child) {
   padding-right: 0.85rem;
 }
-.transfer-advice thead th {
+.transfer-advice th:first-child {
+  width: 33%;
+}
+.skill-table thead th {
   color: var(--cyan);
 }
-.transfer-advice tbody th,
+.skill-table tbody th,
 .transfer-advice strong {
   color: white;
 }
@@ -516,6 +507,18 @@ form p {
   margin-bottom: 0.2rem;
 }
 @media (max-width: 520px) {
+  .skill-ratings {
+    font-size: 0.9em;
+  }
+  .skill-ratings th:first-child {
+    width: 30%;
+  }
+  .skill-ratings th:nth-child(2) {
+    width: 27%;
+  }
+  .skill-table :is(th, td):not(:last-child) {
+    padding-right: 0.4em;
+  }
   .tool .transfer-advice {
     padding: 0.75rem;
   }
@@ -524,7 +527,6 @@ form p {
   }
   .transfer-advice th:first-child {
     width: 38%;
-    padding-right: 0.5rem;
   }
 }
 summary {
